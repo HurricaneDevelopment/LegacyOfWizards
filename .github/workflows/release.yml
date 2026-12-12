@@ -67,6 +67,10 @@ jobs:
           --add-data "kepek;kepek"
           legacy_of_wizards.py
 
+      - name: List PyInstaller output (debug)
+        shell: pwsh
+        run: Get-ChildItem -Recurse dist | Select-Object FullName
+
       - name: Install NSIS
         run: choco install nsis -y --no-progress
 
