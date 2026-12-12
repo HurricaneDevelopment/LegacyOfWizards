@@ -3,6 +3,23 @@
 All notable changes to Legacy of Wizards are documented here.
 The game is still under development.
 
+## [0.1.6] - 2026-12-12
+
+No gameplay changes. Found the real root cause via the CI job logs (debug
+listings confirmed the PyInstaller output was present and untouched right
+up until NSIS ran — so it was never Windows Defender): NSIS resolves
+relative `File` paths against the `.nsi` script's own directory
+(`packaging\windows\`), not the compiler's working directory, so
+`dist\LegacyOfWizards\*.*` was being looked up at
+`packaging\windows\dist\...`, which never existed.
+
+### Fixed
+- `packaging/windows/installer.nsi`: reference the PyInstaller output as
+  `..\..\dist\LegacyOfWizards\*.*`, relative to the script's own location.
+- Removed the temporary debug-listing steps added while chasing the
+  wrong hypothesis. Left the harmless Windows Defender exclusion step in
+  place as cheap insurance, even though it wasn't the actual cause.
+
 ## [0.1.5] - 2026-12-12
 
 No gameplay changes. `--onedir` reduced but didn't eliminate the Windows

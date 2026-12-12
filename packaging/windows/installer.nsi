@@ -23,7 +23,10 @@ UninstPage instfiles
 
 Section "Install"
   SetOutPath "$INSTDIR"
-  File /r "dist\LegacyOfWizards\*.*"
+  ; NSIS resolves relative File paths against this .nsi script's own
+  ; directory (packaging\windows\), not the compiler's working directory,
+  ; hence the ..\.. back up to the repo root's dist\ output.
+  File /r "..\..\dist\LegacyOfWizards\*.*"
 
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
   CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\LegacyOfWizards.exe"
