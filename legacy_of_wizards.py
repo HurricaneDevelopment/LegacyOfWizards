@@ -336,8 +336,8 @@ F_SZ, F_M = 165, 70   # fókusz-doboz szélessége, magassága
 # Hatás kulcsai: statok, "vp", "g" (galleon), "kv" (kviddics), "@Diák neve", "#Tanár neve".
 # Feltétel: {"okos": 50}, {"varazslat": "lefegy"}, {"nyelv": ["Francia", 50]}, {"g": 2}
 # ido: "tan" (tanítás), "szunet" (bármelyik szünet), "oszi", "teli", "tavaszi", "nyar"
-def E(id, ido, sz, v, ev=(1, 7)):
-    return {"id": id, "ido": ido, "sz": sz, "v": v, "ev": ev}
+def E(id, ido, sz, v, ev=(1, 7), haz=None):
+    return {"id": id, "ido": ido, "sz": sz, "v": v, "ev": ev, "haz": haz}
 
 
 ESEMENYEK = [
@@ -1374,6 +1374,414 @@ def allat_szint_xp(xp):
     return min(10, 1 + int((xp / 6) ** 0.5))
 
 
+# ================= 9. KÖR: választható tantárgyak, 3 játék óránként =================
+VALASZTHATO = {
+    "Legendás lények gondozása": ("Hagrid", "Hippogriffek, nifflerek és még ezer csodás lény."),
+    "Rúnaismeret": ("Babbling professzor", "Ősi írásjelek megfejtése – csendes, okos tantárgy."),
+    "Számmisztika": ("Vector professzor", "A számok varázsereje. Hermione kedvence!"),
+    "Jóslástan": ("Trelawney professzor", "Kristálygömb, teafű, csillagjóslás… a köd mögött."),
+    "Mugliismeret": ("Burbage professzor", "Hogyan élnek a muglik? Telefon, autó, gumikacsa!"),
+}
+ORA_KERDES.update({
+    "Bűbájtan": [
+        ("Melyik varázsige lebegteti a tárgyakat?", ["Wingardium Leviosa", "Lumos", "Nox"]),
+        ("Hogyan kell helyesen mondani?", ["Levi-ÓÓ-sza", "Levio-SZÁÁ", "Bárhogy, mindegy"]),
+        ("Mit csinál a Lumos?", ["Fényt gyújt a pálca hegyén", "Kinyit egy ajtót", "Eltüntet valamit"]),
+        ("Melyik bűbáj javít meg törött dolgokat?", ["Reparo", "Invito", "Stupor"]),
+        ("Mi a legfontosabb egy bűbájnál?", ["Pontos mozdulat és kiejtés", "Minél nagyobb pálca", "Hangos kiabálás"])],
+    "Bájitaltan": [
+        ("Mi a bezoár?", ["Kő, ami a legtöbb méreg ellen véd", "Egy gyógynövény", "Egy üstfajta"]),
+        ("Zöld füst száll az üstből, pedig kéknek kéne. Mit teszel?",
+         ["Leveszem a tűzről, és megnézem a receptet", "Még több hozzávalót dobok bele", "Megkóstolom"]),
+        ("Mire jó a Százfűlé-főzet?", ["Más alakját veszed fel", "Repülni tudsz", "Okosabb leszel"]),
+        ("Miért kell pontosan úgy kevergetni, ahogy a recept írja?",
+         ["Mert különben elrontod a főzetet", "Mert úgy gyorsabb", "Teljesen mindegy"])],
+    "Csillagászat": [
+        ("Melyik bolygó van legközelebb a Naphoz?", ["Merkúr", "Mars", "Jupiter"]),
+        ("Melyik a legnagyobb bolygó?", ["Jupiter", "Föld", "Mars"]),
+        ("Melyik a „vörös bolygó”?", ["Mars", "Vénusz", "Szaturnusz"]),
+        ("Melyik bolygónak vannak látványos gyűrűi?", ["Szaturnusz", "Merkúr", "Mars"]),
+        ("Mit figyeltek távcsővel csillagászatórán?", ["Csillagokat és bolygókat", "Kviddicsmeccset", "A tó halait"])],
+    "Rúnaismeret": [
+        ("Mit fejtenek meg a rúnaismeret-órán?", ["Ősi írásjeleket", "Bájitalrecepteket", "Kviddicsszabályokat"]),
+        ("Egy rúnasor: ᚱᚢᚾᚨ. Hány jelből áll?", ["4", "3", "5"]),
+        ("Ha a ᚠ jel „gazdagságot” jelent, mit jelenthet a ᚠᚠ?", ["Nagy gazdagság", "Szegénység", "Eső"]),
+        ("Mivel fejted meg legkönnyebben a rúnákat?", ["Rúnaszótárral és türelemmel", "Találgatással", "Pálcalengetéssel"])],
+    "Számmisztika": [
+        ("Mi a következő szám: 2, 4, 8, 16, …?", ["32", "20", "24"]),
+        ("Mi a következő szám: 1, 3, 5, 7, …?", ["9", "8", "11"]),
+        ("Mi a következő szám: 1, 1, 2, 3, 5, …?", ["8", "6", "7"]),
+        ("Mennyi 3 × 7? (A 7 a legvarázslatosabb szám!)", ["21", "24", "18"]),
+        ("Hány év a roxforti tanulmány?", ["7", "5", "6"])],
+    "Jóslástan": [
+        ("Mit használ Trelawney professzor a jósláshoz?", ["Kristálygömböt és teafüvet", "Kviddicslabdát", "Szótárt"]),
+        ("Mit lát a legtöbb diák a kristálygömbben?", ["Csak ködöt", "A jövőt kristálytisztán", "A saját arcát"]),
+        ("Hol van a jóslástanterem?", ["Az Északi torony tetején", "A pincében", "A konyhában"]),
+        ("Trelawney azt jósolja, hogy veszély les rád. Mit teszel?",
+         ["Mosolygok – mindig ezt mondja", "Egy hétre elbújok", "Sírva fakadok"])],
+    "Mugliismeret": [
+        ("Mire jó a telefon?", ["Messziről beszélni valakivel", "Főzni", "Repülni"]),
+        ("Mi az a gumikacsa? (Arthur Weasley kedvenc kérdése)", ["Fürdőjáték", "Egy madárfajta", "Egy autó"]),
+        ("Mivel utaznak a muglik seprű helyett?", ["Autóval, busszal, vonattal", "Repülő szőnyeggel", "Hop-porral"]),
+        ("Mi a villanykörte?", ["Lámpa, ami árammal világít", "Gyümölcs", "Egy varázspálca"])],
+})
+# minden tantárgynak 3 játéka: (típus, cím, extra)
+ORA_JATEKOK = {
+    "Bűbájtan": [("celzas", "Lebegtetés: tartsd a tollat pont a zöld sávban!", "🪶".replace("🪶", "✎")),
+                 ("celpont", "Gyertyagyújtás: lobbantsd lángra a felvillanó gyertyákat!", ("gyertyákra", "arany")),
+                 ("kerdes", "Bűbájkvíz", None)],
+    "Átváltoztatástan": [("celzas", "Állítsd be a varázserőt: ne túl sok, ne túl kevés!", "⚡"),
+                         ("kockazat", "Teknősből teáskanna – lépésről lépésre!", ["Páncél", "Fej", "Lábak", "Fül", "Csőr", "Fényezés"]),
+                         ("kerdes", "Átváltoztatás-kvíz", None)],
+    "Bájitaltan": [("kockazat", "Kockázatos főzés: minden hozzávaló javít a főzeten… vagy felrobbantja!",
+                    ["Csalán", "Kígyófog", "Bezoár", "Holdkő", "Sárkányvér", "Főnixtoll"]),
+                   ("celzas", "Hőfok-szabályozás: vedd le a tűzről pont jókor!", "♨"),
+                   ("kerdes", "Bájitalkvíz", None)],
+    "Sötét varázslatok kivédése": [("celpont", "Csintalan tündérek szabadultak el – kábítsd el őket!", ("tündérekre", "lila")),
+                                   ("celzas", "Pajzs-időzítés: emeld fel a Protegót a megfelelő pillanatban!", "🛡".replace("🛡", "◈")),
+                                   ("kerdes", "SVK-kvíz", None)],
+    "Gyógynövénytan": [("kockazat", "Mandragóra-átültetés: minél többet ültetsz át, annál jobb… ha nem sikolt fel!",
+                        ["1. növény", "2. növény", "3. növény", "4. növény", "5. növény", "6. növény"]),
+                       ("celpont", "Kártevők! Szedd le a csigákat a varázsnövényekről!", ("csigákra", "zold")),
+                       ("kerdes", "Gyógynövénykvíz", None)],
+    "Csillagászat": [("celzas", "Távcső-élesítés: állítsd be a fókuszt!", "✶"),
+                     ("celpont", "Hullócsillag-vadászat: kattints a hullócsillagokra!", ("hullócsillagokra", "arany")),
+                     ("kerdes", "Bolygókvíz", None)],
+    "Mágiatörténet": [("kerdes", "Történelemkvíz", None),
+                      ("kockazat", "Kincsvadászat a régi archívumban: nyiss ki még egy porlepte ládát?",
+                       ["1. láda", "2. láda", "3. láda", "4. láda", "5. láda", "6. láda"]),
+                      ("celpont", "Huzat! Kapd el a szálló jegyzetlapokat!", ("lapokra", "arany"))],
+    "Repülés": [("celzas", "Egyensúlyozás a seprűn: tartsd középen!", "➶"),
+                ("celpont", "Repülj át a felbukkanó karikákon!", ("karikákra", "arany")),
+                ("kerdes", "Repüléskvíz", None)],
+    "Legendás lények gondozása": [("kockazat", "Közelíts a hippogriffhez lépésről lépésre!",
+                                   ["Meghajlás", "Egy lépés", "Még egy", "Kinyújtott kéz", "Simogatás", "Repülés rajta"]),
+                                  ("celpont", "Egy niffler elszabadult – kapd el, ahol felbukkan!", ("nifflerekre", "arany")),
+                                  ("kerdes", "Lénykvíz", None)],
+    "Rúnaismeret": [("kerdes", "Rúnakvíz", None),
+                    ("kockazat", "Ősi kőtábla megfejtése – merj még egy sort lefordítani?",
+                     ["1. sor", "2. sor", "3. sor", "4. sor", "5. sor", "6. sor"]),
+                    ("celzas", "Rúnavésés: vésd a jelet pont a helyére!", "ᚱ")],
+    "Számmisztika": [("kerdes", "Számrejtvények", None),
+                     ("kockazat", "Varázsképlet: adj hozzá még egy számot?", ["3", "7", "12", "21", "33", "77"]),
+                     ("celpont", "Szerencseszámok repkednek – kapd el őket!", ("számokra", "lila"))],
+    "Jóslástan": [("kockazat", "Kristálygömb: nézz bele mélyebben… ha mered!",
+                   ["Köd", "Árnyak", "Egy alak", "Egy hely", "Egy dátum", "A JÖVŐ"]),
+                  ("celzas", "Teafű-olvasás: fordítsd meg a csészét a megfelelő pillanatban!", "☕".replace("☕", "◯")),
+                  ("kerdes", "Jóslástan-kvíz", None)],
+    "Mugliismeret": [("kerdes", "Muglikvíz", None),
+                     ("celpont", "Arthur Weasley elhagyta a dugóit – szedd össze őket!", ("dugókra", "piros")),
+                     ("kockazat", "Mugli-szerkezet szétszedése: csavarj ki még egy csavart?",
+                      ["1. csavar", "2. csavar", "3. csavar", "4. csavar", "5. csavar", "6. csavar"])],
+}
+ORA_STAT.update({"Rúnaismeret": "okos", "Számmisztika": "okos", "Jóslástan": "boldog", "Mugliismeret": "okos"})
+
+
+def aktiv_targyak(ev, A=None):
+    t = list(TARGYAK_ALAP)
+    if ev == 1:
+        t.append("Repülés")
+    if ev >= 3:
+        if A is not None and A.get("valaszthato"):
+            t += A["valaszthato"]
+        else:
+            t.append("Legendás lények gondozása")
+    if ev >= 6 and A is not None and A.get("ravasz"):
+        t = list(A["ravasz"])
+    return t
+
+
+# ================= 10. KÖR: valószerűség – házak ellentéte, könyvbeli részletek =================
+ELLENSEGES_HAZ = {"Griffendél": "Mardekár", "Mardekár": "Griffendél"}
+IDOSEBB = {"Fred Weasley", "George Weasley", "Cedric Diggory", "Cho Chang"}      # nem osztálytársak
+FIATALABB = {"Ginny Weasley", "Luna Lovegood"}
+# közös órák (a könyvek szerint pl. a griffendélesek a mardekárosokkal járnak bájitaltanra)
+KOZOS_ORA = {
+    "Bájitaltan": {"Griffendél": "Mardekár", "Mardekár": "Griffendél", "Hollóhát": "Hugrabug", "Hugrabug": "Hollóhát"},
+    "Repülés": {"Griffendél": "Mardekár", "Mardekár": "Griffendél", "Hollóhát": "Hugrabug", "Hugrabug": "Hollóhát"},
+    "Legendás lények gondozása": {"Griffendél": "Mardekár", "Mardekár": "Griffendél", "Hollóhát": "Hugrabug",
+                                  "Hugrabug": "Hollóhát"},
+    "Gyógynövénytan": {"Griffendél": "Hugrabug", "Hugrabug": "Griffendél", "Mardekár": "Hollóhát", "Hollóhát": "Mardekár"},
+    "Bűbájtan": {"Griffendél": "Hollóhát", "Hollóhát": "Griffendél", "Mardekár": "Hugrabug", "Hugrabug": "Mardekár"},
+}
+HAZ_TOBBES = {"Griffendél": "griffendélesekkel", "Mardekár": "mardekárosokkal", "Hollóhát": "hollóhátasokkal",
+              "Hugrabug": "hugrabugosokkal"}
+for _h, _plusz in (("Griffendél", {"Crak": -20, "Monstro": -20, "Pansy Parkinson": -15}),
+                   ("Mardekár", {"Seamus Finnigan": -15, "Neville Longbottom": -10})):
+    KEZDO_DIAK[_h].update(_plusz)
+
+ESEMENYEK.extend([
+    # --- Griffendél ↔ Mardekár ---
+    E("g_malfoy", "tan", "Malfoy a folyosón, Crakkal és Monstróval: „Hé, griffendéles! Hallom, a házatok idén is "
+                         "utolsó lesz a Házkupában!”", [
+        ("Visszaszólok", {"hirnev": 3, "@Draco Malfoy": -5, "boldog": 2}),
+        ("Lefegyverzem! ⚔", {"parbaj": "Draco Malfoy"}),
+        ("Nem törődöm vele", {"boldog": -2, "okos": 1})], haz=["Griffendél"]),
+    E("g_piton", "tan", "Piton bájitaltanon 10 pontot von le a Griffendéltől, mert szerinte „túl hangosan lélegzel”. "
+                        "A mardekárosok vigyorognak.", [
+        ("Lenyelem a dühömet", {"boldog": -3, "hp": -10}),
+        ("Visszaszólok", {"esely": 20, "jo": {"hirnev": 6}, "rossz": {"hp": -30, "#Perselus Piton": -8, "hirnev": 2}})],
+      (1, 5), ["Griffendél"]),
+    E("g_meccsnap", "tan", "Griffendél–Mardekár rangadó előtti este: a két ház diákjai szinte egymásnak esnek a folyosón.", [
+        ("Zászlót festek a csapatnak", {"boldog": 4, "kv": 1, "hp": 5}),
+        ("Megtréfálom a mardekáros fogót", {"esely": 50, "jo": {"boldog": 6, "hirnev": 3}, "rossz": {"hp": -20}})],
+      haz=["Griffendél"]),
+    E("g_sarvero", "tan", "Egy mardekáros csúnya szót kiabál egy mugli születésű griffendélesre.", [
+        ("Kiállok a barátomért", {"hirnev": 5, "boldog": 2, "kapcs": 6}),
+        ("Szólok McGalagony professzornak", {"hp": 10, "#Minerva McGalagony": 4}),
+        ("Csendben maradok", {"boldog": -4})], haz=["Griffendél", "Hugrabug", "Hollóhát"]),
+    E("m_potter", "tan", "Potter és a barátai megint a figyelem középpontjában. A mardekárosok szerint csak azért, mert ő a "
+                         "„híres Harry Potter”.", [
+        ("Csatlakozom a gúnyolódáshoz", {"@Harry Potter": -5, "@Draco Malfoy": 5, "hirnev": 2}),
+        ("Inkább tanulok, és lekörözöm őket jegyekben", {"okos": 3, "j:Bájitaltan": 3})], haz=["Mardekár"]),
+    E("m_kituzo", "tan", "Malfoy kitűzőket osztogat: „Támogasd Cedricet – a VALÓDI roxforti bajnokot!” Ha megnyomod, "
+                         "átvált: „POTTER BŰZLIK”.", [
+        ("Felveszek egyet", {"@Draco Malfoy": 6, "@Harry Potter": -6, "boldog": 2}),
+        ("Nem kell, gyerekes", {"okos": 1})], (4, 4), ["Mardekár"]),
+    E("m_pitonpont", "tan", "Piton professzor 10 pontot ad a Mardekárnak egy teljesen átlagos válaszodért.", [
+        ("Elégedetten mosolygok", {"hp": 10, "#Perselus Piton": 3})], (1, 5), ["Mardekár"]),
+    E("m_griffek", "tan", "Néhány griffendéles gúnyolja a házadat: „Mardekárosok? Mind sötét varázslók lesztek!”", [
+        ("Párbajra hívom a hangadót ⚔", {"parbaj": "?"}),
+        ("Fölényesen elsétálok", {"hirnev": 2, "boldog": 1}),
+        ("Megmutatom, hogy tévednek – segítek egy elsősnek", {"hirnev": 4, "kapcs": 5})], haz=["Mardekár"]),
+    E("x_rangado", "tan", "A Griffendél és a Mardekár diákjai megint egymásnak estek a Nagyteremben. Közéjük állsz?", [
+        ("Szétválasztom őket", {"hirnev": 4, "hp": 10, "egeszseg": -2}),
+        ("Hátradőlök és nézem a műsort", {"boldog": 3})], haz=["Hollóhát", "Hugrabug"]),
+    # --- klubhelyiségek ---
+    E("k_griff", "tan", "A Kövér Dáma nem enged be a Griffendél-toronyba: elfelejtetted az új jelszót!", [
+        ("Megvárom, míg jön valaki", {"boldog": -1, "okos": 1}),
+        ("Megpróbálom kitalálni", {"esely": 30, "jo": {"boldog": 4}, "rossz": {"boldog": -2}})], haz=["Griffendél"]),
+    E("k_mard", "tan", "A mardekáros klubhelyiség ablakán túl a tó zöld vize hullámzik – az óriás tintahal úszik el mellette.", [
+        ("Nézem az üvegen át", {"boldog": 4}), ("Leckét írok a zöldes fényben", {"okos": 3})], haz=["Mardekár"]),
+    E("k_hugra", "tan", "A hugrabugos klubhelyiség bejáratánál a hordókon a megfelelő ritmusban kell kopogni. "
+                        "Rossz ritmusra ecet zúdul rád!", [
+        ("Pontosan kopogok", {"esely": 80, "jo": {"boldog": 2}, "rossz": {"boldog": -3, "egeszseg": -1}}),
+        ("Megvárom a társaimat", {"kapcs": 3})], haz=["Hugrabug"]),
+    # --- könyvbeli hétköznapok ---
+    E("mennyezet", "tan", "A Nagyterem elvarázsolt mennyezete ma pont olyan viharos, mint odakint az ég.", [
+        ("Bámulom a villámokat", {"boldog": 2}), ("Elolvasom a Roxfort története erről szóló fejezetét", {"okos": 3})]),
+    E("lepcsopentek", "tan", "Péntek van: a mozgó lépcsők ma egészen máshová visznek, mint máskor.", [
+        ("Felfedezem, hová jutok", {"okos": 2, "boldog": 2}), ("Rohanok, nehogy elkéssek", {"egeszseg": -1})]),
+    E("mrsnorris", "tan", "Mrs. Norris, Frics macskája egy sarokból figyel téged a folyosón.", [
+        ("Lassan elhátrálok", {"okos": 1}), ("Megsimogatom", {"esely": 30, "jo": {"boldog": 4}, "rossz": {"hp": -5, "egeszseg": -1}})]),
+    E("zonko", "tan", "Roxmortsban a Zonko csínyboltjában vagy: büdösbombák, harapós teáscsészék…", [
+        ("Veszek pár csínytárgyat (1 G)", {"g": -1, "boldog": 6}), ("Csak nézelődöm", {"boldog": 2})], (3, 7)),
+    E("szentmungo", "tan", "Madam Pomfrey egy szempillantás alatt összeforrasztja a karodat, amit egy rossz bűbáj tört el.", [
+        ("Megköszönöm", {"egeszseg": 6}), ("Megkérdezem, hogyan csinálta", {"egeszseg": 4, "okos": 3})]),
+    E("hoborcvers", "tan", "Hóborc gúnyverset költ rólad, és a folyosón harsogja.", [
+        ("Válaszul én is verset költök róla", {"esely": 50, "jo": {"boldog": 6, "hirnev": 3}, "rossz": {"boldog": -3}}),
+        ("Szólok a Véres Bárónak", {"boldog": 3})]),
+])
+EXPRESSZ = E("expressz", "tan", "Szeptember 1. A King's Cross pályaudvar 9 és ¾-edik vágányáról indul a Roxfort Expressz. "
+                                "A büfés boszorkány tolja végig a kocsiját…", [
+    ("Veszek csokibékát és mindenízű drazsét (1 G)", {"g": -1, "boldog": 5}),
+    ("Fülkét keresek a barátaimmal", {"kapcs": 6, "boldog": 3}),
+    ("Egész úton olvasok", {"okos": 3})])
+for _ev in (2, 4, 5, 6):
+    FIX.setdefault((_ev, 0), EXPRESSZ)
+FIX[(1, 2)] = E("gringotts", "tan", "A Reggeli Próféta címlapján: BETÖRTEK A GRINGOTTSBA! A tolvajok egy széfet kutattak át, "
+                                    "ami… aznap reggel már üres volt.", [
+    ("Lázasan olvasom a cikket", {"okos": 3}), ("Megmutatom a barátaimnak", {"kapcs": 4, "boldog": 2})])
+FIX[(2, 2)] = E("fordanglia", "tan", "Az évnyitó estéjén egy repülő Ford Anglia csapódik a Fúriafűzbe! Állítólag két másodéves ült benne.", [
+    ("Kirohanok megnézni", {"boldog": 4, "hp": -5}), ("A lakomán maradok", {"egeszseg": 2})])
+FIX[(2, 4)] = E("halalnap", "oszi", "Félig Fej Nélküli Nick meghív az 500. halálnapi partijára a pincében. Szürke ételek, "
+                                    "fűrészes zenekar, szellemek mindenhol…", [
+    ("Elmegyek – ilyet nem lát mindenki!", {"boldog": 4, "okos": 3, "egeszseg": -1}),
+    ("Inkább a halloweeni lakomát választom", {"boldog": 5})])
+FIX[(3, 2)] = E("engedely", "tan", "Roxmortsi kirándulások! Csakhogy egy szülő vagy gyám aláírása kell az engedélyhez… "
+                                   "neked pedig nincsenek szüleid.", [
+    ("Megkérem a házvezető tanáromat, hogy írja alá", {"roxmorts": 1, "boldog": 5}, {"hazvezeto": 40}),
+    ("Megkérem Dumbledore-t", {"esely": 50, "jo": {"roxmorts": 1, "boldog": 6}, "rossz": {"boldog": -4}}),
+    ("Kiszököm egy titkos alagúton", {"esely": 60, "jo": {"roxmorts": 1, "varazs": 2}, "rossz": {"hirnev": -5, "hp": -20}})])
+FIX[(3, 6)] = E("kovérdama_kep", "tan", "Valaki összevagdosta a Kövér Dáma portréját! Azt beszélik, Sirius Black járt a kastélyban.", [
+    ("A Nagyteremben alszom a többiekkel", {"boldog": -2, "egeszseg": 1}), ("Éjjel nyomozok", {"varazs": 3, "egeszseg": -3})])
+FIX[(5, 15)] = E("ikrek", "tan", "Fred és George Weasley seprűn hagyja ott a Roxfortot: tűzijáték, mocsár a folyosón, "
+                                 "Umbridge pedig tajtékzik!", [
+    ("Tapsolok és ujjongok", {"boldog": 8, "#Dolores Umbridge": -5}), ("Segítek tovább terjeszteni a tűzijátékot", {"boldog": 6, "hp": -10})])
+FIX[(6, 3)] = E("nyaklanc", "tan", "Roxmortsban egy lány megérint egy átkozott nyakláncot, és a levegőbe emelkedik! "
+                                   "A Szent Mungóba viszik.", [
+    ("Segítek a tanároknak", {"hirnev": 5, "hp": 10}), ("Megrémülök és elfutok", {"boldog": -4})])
+for _e in ESEMENYEK:
+    if _e["id"] == "kopogtato":
+        _e["haz"] = ["Hollóhát"]
+    if _e["id"] == "roxmorts":
+        _e["v"] = [(_x[0], _x[1], {"roxmorts": 1}) if _i < 2 else _x for _i, _x in enumerate(_e["v"])]
+    if _e["id"] in ("zonko", "szellemszallas"):
+        _e["v"] = [(_x[0], _x[1], dict(_x[2]) if len(_x) > 2 else {}) for _x in _e["v"]]
+        _e["v"][0][2]["roxmorts"] = 1
+LANC["engedely"] = FIX[(3, 2)]          # ha nem sikerült, minden évben újra próbálkozhatsz
+MUNKAK[:] = [(m[0], m[1], m[2], dict(m[3], roxmorts=1)) if m[0] == "seprus" else m for m in MUNKAK]
+
+
+# ================= 11. KÖR: HANGOK (a játék maga készíti el őket, saját szintetizátorral) =================
+import wave
+import struct
+import shutil
+import subprocess
+import threading
+
+HANG_MAPPA = os.path.join(MAPPA, "hangok")
+HANG_VER = "1"
+SR = 22050
+
+
+def _ures(mp):
+    return [0.0] * int(SR * mp)
+
+
+def _rak(alap, uj, kezd=0.0, hangero=1.0):
+    """Hang ráírása egy másikra (keverés) adott időponttól."""
+    i0 = int(SR * kezd)
+    if len(alap) < i0 + len(uj):
+        alap.extend([0.0] * (i0 + len(uj) - len(alap)))
+    for i, v in enumerate(uj):
+        alap[i0 + i] += v * hangero
+    return alap
+
+
+def _ton(f, mp, hangero=0.5, felhang=(1.0,), lecseng=4.0, attack=0.01, f2=None, vibrato=0.0):
+    """Egy hang: f (Hz) → f2-ig csúszhat, felhangokkal, lecsengéssel."""
+    n = int(SR * mp)
+    out = []
+    fazis = 0.0
+    for i in range(n):
+        t = i / SR
+        ff = f if f2 is None else f + (f2 - f) * (i / n)
+        if vibrato:
+            ff *= 1 + vibrato * math.sin(2 * math.pi * 6 * t)
+        fazis += 2 * math.pi * ff / SR
+        v = sum(a * math.sin(fazis * (k + 1)) for k, a in enumerate(felhang))
+        burok = min(1.0, t / attack) * math.exp(-lecseng * t)
+        out.append(v * burok * hangero)
+    return out
+
+
+def _zaj(mp, hangero=0.5, lecseng=6.0, simit=0.0, felfut=0.0):
+    out, elozo = [], 0.0
+    n = int(SR * mp)
+    for i in range(n):
+        t = i / SR
+        x = random.uniform(-1, 1)
+        elozo = elozo * simit + x * (1 - simit)        # egyszerű aluláteresztés
+        burok = (min(1.0, t / felfut) if felfut else 1.0) * math.exp(-lecseng * t)
+        out.append(elozo * burok * hangero)
+    return out
+
+
+REZ = (1.0, 0.6, 0.45, 0.3, 0.2, 0.12)          # rézfúvós-szerű felhangok
+HARANG = (1.0, 0.0, 0.0, 0.35, 0.0, 0.0, 0.0, 0.15)
+
+
+def _hangok_recept():
+    r = {}
+    r["kattintas"] = _rak(_zaj(0.04, 0.35, 60), _ton(1800, 0.03, 0.15, lecseng=80))
+    s = _ton(98, 0.45, 0.6, felhang=(1, 0.5, 0.25), lecseng=7)                         # mély „dobbanás”
+    _rak(s, _ton(330, 0.5, 0.18, felhang=REZ, lecseng=3, attack=0.08, f2=495), 0.08)    # emelkedő réz
+    _rak(s, _zaj(0.25, 0.15, 14, simit=0.85), 0.0)
+    r["fokusz_indit"] = s
+    s = _ton(65, 0.6, 0.5, felhang=(1, 0.4), lecseng=6)                                 # üstdob
+    for i, f in enumerate((261.6, 329.6, 392.0)):
+        _rak(s, _ton(f, 0.35, 0.16, felhang=REZ, lecseng=3, attack=0.03), 0.05 + i * 0.13)
+    for f in (523.3, 659.3, 784.0):
+        _rak(s, _ton(f, 1.1, 0.13, felhang=REZ, lecseng=2.2, attack=0.05), 0.45)
+    r["fokusz_kesz"] = s
+    s = _ton(600, 0.4, 0.25, felhang=(1, 0.3), lecseng=5, f2=2400)
+    for i in range(10):
+        _rak(s, _ton(random.uniform(2500, 4500), 0.08, 0.08, lecseng=30), 0.05 + i * 0.035)
+    r["varazslat"] = s
+    s = []
+    for i, f in enumerate((523.3, 659.3, 784.0, 1046.5, 1318.5)):
+        _rak(s, _ton(f, 0.6, 0.2, felhang=HARANG, lecseng=5), i * 0.09)
+    r["varazs_tanul"] = s
+    r["talalat"] = _rak(_zaj(0.22, 0.6, 18, simit=0.5), _ton(90, 0.2, 0.5, lecseng=15))
+    s = _ton(180, 0.5, 0.3, felhang=(1, 0.5, 0.2), lecseng=3, vibrato=0.03)
+    _rak(s, _zaj(0.45, 0.25, 5, simit=0.93, felfut=0.1))
+    r["pajzs"] = s
+    s = []
+    for t0, f, d in ((0, 392, 0.15), (0.16, 523.3, 0.15), (0.32, 659.3, 0.15), (0.48, 784, 0.7)):
+        _rak(s, _ton(f, d + 0.3, 0.2, felhang=REZ, lecseng=2.5, attack=0.02), t0)
+        _rak(s, _ton(f / 2, d + 0.3, 0.1, felhang=REZ, lecseng=2.5, attack=0.02), t0)
+    r["gyozelem"] = s
+    s = []
+    for i, f in enumerate((329.6, 293.7, 261.6, 196.0)):
+        _rak(s, _ton(f, 0.6, 0.22, felhang=(1, 0.3, 0.1), lecseng=2.5, attack=0.03, vibrato=0.01), i * 0.32)
+    r["vereseg"] = s
+    s = _ton(2093, 0.25, 0.18, felhang=HARANG, lecseng=12)
+    _rak(s, _ton(2637, 0.3, 0.16, felhang=HARANG, lecseng=10), 0.07)
+    r["penz"] = s
+    s = _ton(880, 0.7, 0.18, felhang=HARANG, lecseng=4)
+    _rak(s, _ton(659.3, 0.9, 0.18, felhang=HARANG, lecseng=3.5), 0.18)
+    r["esemeny"] = s
+    s = _zaj(0.35, 0.25, 8, simit=0.9, felfut=0.08)
+    _rak(s, _ton(392, 0.8, 0.12, felhang=HARANG, lecseng=3), 0.15)
+    r["kor"] = s
+    s = _zaj(1.1, 0.35, 2.2, simit=0.8, felfut=0.15)                                     # tömeg
+    _rak(s, _ton(440, 0.6, 0.2, felhang=REZ, lecseng=2, attack=0.03))
+    _rak(s, _ton(554, 0.6, 0.15, felhang=REZ, lecseng=2, attack=0.03), 0.2)
+    r["gol"] = s
+    s = []
+    for i in range(14):
+        _rak(s, _ton(2800 + 300 * math.sin(i), 0.05, 0.12, lecseng=25), i * 0.03)
+    r["cikesz"] = s
+    s = _zaj(1.0, 0.8, 3.5, simit=0.75)
+    _rak(s, _ton(55, 0.9, 0.6, felhang=(1, 0.5), lecseng=3.5))
+    r["robbanas"] = s
+    s = []
+    for i, f in enumerate((784, 988, 1175, 1568, 1976, 2349)):
+        _rak(s, _ton(f, 0.5, 0.15, felhang=HARANG, lecseng=6), i * 0.06)
+    r["erem"] = s
+    r["hiba"] = _ton(140, 0.28, 0.25, felhang=(1, 0, 0.33, 0, 0.2, 0, 0.14), lecseng=6)
+    s = []
+    for i in range(6):
+        f = random.uniform(250, 500)
+        _rak(s, _ton(f, 0.09, 0.18, lecseng=25, f2=f * 2.2), i * 0.07 + random.uniform(0, 0.02))
+    r["buborek"] = s
+    s = _ton(659.3, 0.18, 0.2, felhang=HARANG, lecseng=10)
+    _rak(s, _ton(880, 0.4, 0.2, felhang=HARANG, lecseng=6), 0.1)
+    r["jo"] = s
+    s = _zaj(1.3, 0.5, 1.8, simit=0.95, felfut=0.25)
+    _rak(s, _ton(70, 1.2, 0.5, felhang=(1, 0.7, 0.5, 0.3, 0.2), lecseng=1.8, vibrato=0.08, attack=0.2))
+    r["boss"] = s
+    s = _ton(900, 0.12, 0.2, lecseng=12, f2=1300)
+    _rak(s, _ton(1000, 0.15, 0.2, lecseng=10, f2=1500), 0.16)
+    r["allat"] = s
+    return r
+
+
+def hangok_elkeszit():
+    """Elkészíti a hangfájlokat a hangok/ mappába (csak egyszer).
+    Ha a játék mappája nem írható (pl. telepített változat), a felhasználó saját mappáját használja."""
+    global HANG_MAPPA
+    try:
+        _hangok_elkeszit()
+    except OSError:
+        HANG_MAPPA = os.path.join(os.path.expanduser("~"), ".legacy_of_wizards", "hangok")
+        _hangok_elkeszit()
+
+
+def _hangok_elkeszit():
+    jel = os.path.join(HANG_MAPPA, f"kesz_{HANG_VER}.txt")
+    if os.path.exists(jel):
+        return
+    os.makedirs(HANG_MAPPA, exist_ok=True)
+    random.seed(7)
+    for nev, minta in _hangok_recept().items():
+        csucs = max(0.001, max(abs(x) for x in minta))
+        szorzo = min(1.0, 0.85 / csucs)
+        with wave.open(os.path.join(HANG_MAPPA, nev + ".wav"), "w") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(SR)
+            w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, x * szorzo)) * 32000)) for x in minta))
+    random.seed()
+    with open(jel, "w") as f:
+        f.write("A hangokat a Legacy of Wizards saját szintetizátora készítette.\n")
+
+
+LEJATSZO = next((p for p in ("paplay", "pw-play", "aplay") if shutil.which(p)), None)
+BEALLITAS = os.path.join(MENTES_MAPPA, "beallitas.json")
+
+
 # ---------- JÁTÉKLOGIKA ----------
 def mix(c1, c2, t):
     """Két szín keverése (t=0: c1, t=1: c2)."""
@@ -1419,6 +1827,9 @@ def hat_szoveg(h):
             r.append("⚔ PÁRBAJ!")
             continue
         if k in ("jel", "lanc", "vadol"):
+            continue
+        if k == "roxmorts":
+            r.append("roxmortsi engedély!")
             continue
         if k == "rajtautes":
             r.append("⚔ HÁROM ELLENFÉL!")
@@ -1484,7 +1895,7 @@ def uj_jatek(nev, nem, ver, nemz):
          "fokusz2": {"kesz": [], "fut": None, "hatra": 0}, "akcio_plusz": 0, "bizonyitvanyok": [],
          "hazpont": {h: 0 for h in HAZAK}, "szamlalo": {}, "eremek": [], "elismeres": [], "helyek": [],
          "jelek": {}, "kesz_jel": [], "lanc": None, "nyomok": {}, "rang": None, "idojaras": "napos", "kozos_ver": KOZOS_VER,
-         "taktikak": list(ALAP_TAKTIKAK), "sajat_taktikak": {}, "kihivas": None, "allatnev": {}, "allat_xp": {},
+         "taktikak": list(ALAP_TAKTIKAK), "sajat_taktikak": {}, "kihivas": None, "allatnev": {}, "allat_xp": {}, "roxmorts": False,
          "jegy": {t: 52 + s["okos"] // 6 for t in aktiv_targyak(1)},
          "naplo": [["1. évfolyam · 1991. szeptember 1.", "Megérkeztél a Roxfort Expresszel. Szüleid nincsenek – "
                                                          "a kastély lesz az otthonod, nyáron is."]]}
@@ -1519,7 +1930,7 @@ def javit(A):
     A.setdefault("fokusz2", {"kesz": [], "fut": None, "hatra": 0})
     A.setdefault("akcio_plusz", 0)
     A.setdefault("bizonyitvanyok", [])
-    A.setdefault("jegy", {t: 45 + A["s"]["okos"] // 6 for t in aktiv_targyak(datum(A["kor"])[0])})
+    A.setdefault("jegy", {t: 45 + A["s"]["okos"] // 6 for t in aktiv_targyak(datum(A["kor"])[0], A)})
     A.setdefault("jegy_eleje", dict(A["jegy"]))
     for k, v in (("hazpont", {h: 0 for h in HAZAK}), ("szamlalo", {}), ("eremek", []), ("elismeres", []),
                  ("helyek", []), ("jelek", {}), ("kesz_jel", []), ("lanc", None), ("nyomok", {}), ("rang", None),
@@ -1537,6 +1948,7 @@ def javit(A):
     A.setdefault("taktikak", list(ALAP_TAKTIKAK))
     A.setdefault("sajat_taktikak", {})
     A.setdefault("kihivas", None)
+    A.setdefault("roxmorts", datum(A["kor"])[0] > 3)
     A.setdefault("allatnev", {})
     A.setdefault("allat_xp", {})
     for tid in A["szoba"]:
@@ -1565,6 +1977,13 @@ class Jatek:
         self.lap = tk.Frame(keret, bg=PAPIR, padx=30, pady=18,
                             highlightthickness=6, highlightbackground=PAPIR2)
         self.lap.pack(fill="both", expand=True)
+        self.hang_be = True
+        try:
+            with open(BEALLITAS, encoding="utf-8") as f:
+                self.hang_be = json.load(f).get("hang", True)
+        except (OSError, ValueError):
+            pass
+        threading.Thread(target=hangok_elkeszit, daemon=True).start()
         self.kezdo()
 
     # --- segédek ---
@@ -1574,7 +1993,7 @@ class Jatek:
             self.anim_id = None
         for s in ("<Button-4>", "<Button-5>", "<MouseWheel>"):
             self.root.unbind_all(s)
-        for s in ("<Left>", "<Right>", "<Up>", "<Down>"):
+        for s in ("<Left>", "<Right>", "<Up>", "<Down>", "<space>"):
             self.root.unbind(s)
         for w in self.lap.winfo_children():
             w.destroy()
@@ -1582,7 +2001,34 @@ class Jatek:
     def cimke(self, szulo, szoveg, font=SZOV, fg=TINTA, **kw):
         return tk.Label(szulo, text=szoveg, font=font, fg=fg, bg=szulo["bg"], **kw)
 
+    def hang(self, nev):
+        """Hang lejátszása a háttérben (ha be van kapcsolva)."""
+        if not getattr(self, "hang_be", True):
+            return
+        ut = os.path.join(HANG_MAPPA, nev + ".wav")
+        if not os.path.exists(ut):
+            return
+        try:
+            if os.name == "nt":
+                import winsound
+                winsound.PlaySound(ut, winsound.SND_FILENAME | winsound.SND_ASYNC)
+            elif LEJATSZO:
+                subprocess.Popen([LEJATSZO, ut], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+
+    def hang_kapcsol(self):
+        self.hang_be = bool(self.hang_var.get())
+        os.makedirs(MENTES_MAPPA, exist_ok=True)
+        with open(BEALLITAS, "w", encoding="utf-8") as f:
+            json.dump({"hang": self.hang_be}, f)
+        if self.hang_be:
+            self.hang("varazs_tanul")
+
     def gomb(self, szulo, szoveg, parancs, bg=PAPIR2, fg=TINTA, font=SZOV, **kw):
+        if parancs:
+            eredeti = parancs
+            parancs = lambda: (self.hang("kattintas"), eredeti())
         return tk.Button(szulo, text=szoveg, command=parancs, bg=bg, fg=fg, font=font,
                          activebackground=ARANY, activeforeground="white", relief="ridge",
                          bd=2, cursor="hand2", disabledforeground="#a08f6a", **kw)
@@ -1664,6 +2110,9 @@ class Jatek:
                 A["kviddics"]["ugyes"] = max(0, min(100, A["kviddics"]["ugyes"] + v))
             elif k in ("esely", "jo", "rossz", "parbaj", "nyom", "vadol", "parbajverseny", "iskolakozi", "rajtautes"):
                 continue
+            elif k == "roxmorts":
+                A["roxmorts"] = True
+                self.log("✦ Megkaptad a roxmortsi engedélyt! Mostantól mehetsz a roxmortsi hétvégékre.")
             elif k == "hp":
                 A["hazpont"][A["haz"]] = A["hazpont"].get(A["haz"], 0) + v
             elif k == "jel":
@@ -1685,7 +2134,12 @@ class Jatek:
             elif k.startswith("j:"):
                 A["jegy"][k[2:]] = max(0, min(100, A["jegy"].get(k[2:], 50) + v))
             elif k[0] == "@":
+                ellen_haz = ELLENSEGES_HAZ.get(A["haz"]) == DIAKOK.get(k[1:], ("", 1))[0]
+                if ellen_haz and v > 0:
+                    v = max(1, v // 2)
                 A["diak"][k[1:]] = max(-100, min(100, A["diak"].get(k[1:], 0) + v))
+                if ellen_haz:                                        # griffendél–mardekár: legfeljebb semleges
+                    A["diak"][k[1:]] = min(A["diak"][k[1:]], 10)
                 if A["haz"] == "Mardekár" and k[1:] in HARRY_TRIO:      # mardekárosként mindig ellenük vagy
                     A["diak"][k[1:]] = min(A["diak"][k[1:]], -20)
             elif k[0] == "#":
@@ -1705,6 +2159,10 @@ class Jatek:
                 return False, f"kell: {v[0]} {v[1]}"
             if k == "g" and A["penz"]["erszeny"] < v:
                 return False, f"kell: {v} G"
+            if k == "hazvezeto" and A["tanar"].get(HAZVEZETO[A["haz"]], 0) < v:
+                return False, f"kell: {v} pont a házvezetődnél"
+            if k == "roxmorts" and not A.get("roxmorts"):
+                return False, "kell: roxmortsi engedély"
             if k == "csapat" and not A["kviddics"]["szerep"]:
                 return False, "kell: kviddicscsapat"
             if k == "ev" and datum(A["kor"])[0] < v:
@@ -2002,6 +2460,7 @@ class Jatek:
                       fill=TINTA2, tags="tipp")
 
     def hazba(self, haz):
+        self.hang("fokusz_kesz")
         A = self.A
         A["haz"] = haz
         self.hat(HAZ_INFO[haz]["kezdo"])
@@ -2017,8 +2476,12 @@ class Jatek:
 
     # --- 3. FŐ KÉPERNYŐ ---
     def fo(self):
-        self.torol()
         A = self.A
+        if datum(A["kor"])[0] >= 3 and not A.get("valaszthato"):
+            return self.targyvalasztas(self.fo)
+        if datum(A["kor"])[0] >= 6 and not A.get("ravasz"):
+            return self.ravasz_valasztas(self.fo)
+        self.torol()
         ev, dszov, k = datum(A["kor"])
         ido = idoszak(k)
         ids = {f["id"] for f in self.fa()}
@@ -2033,6 +2496,9 @@ class Jatek:
             A["esemeny_kor"] = A["kor"]
             A["esemeny"] = self.uj_esemeny()
             self.ment()
+        if A["esemeny"] and getattr(self, "_utolso_esem", None) != A["kor"]:
+            self._utolso_esem = A["kor"]
+            self.root.after(250, lambda: self.hang("esemeny"))
         self.esemeny = A["esemeny"]
         self.root.after_idle(self.eremek_ellenoriz)
         self.root.after_idle(self.kihivas_ellenoriz)
@@ -2153,6 +2619,7 @@ class Jatek:
             for k, vv in resz.items():
                 h[k] = vv if isinstance(vv, str) else h.get(k, 0) + vv
             extra = " ✔ Sikerült!" if siker else " ✖ Nem jött össze…"
+            self.hang("jo" if siker else "hiba")
         parbaj = h.pop("parbaj", None)
         verseny = h.pop("parbajverseny", None)
         iskolakozi = h.pop("iskolakozi", None)
@@ -2223,6 +2690,7 @@ class Jatek:
             return
         self.A["vp"] -= self.ar(v)
         self.A["varazs"].append(v["id"])
+        self.hang("varazs_tanul")
         self.hat({"varazs": 3})
         self.log(f"Megtanultad: {v['nev']} ({v['kat']}). +3 Varázserő")
         self.ment()
@@ -2314,6 +2782,7 @@ class Jatek:
             messagebox.showinfo("Kevés VP", f"Ehhez a fókuszhoz {f['ar']} VP kell, neked csak {self.A['vp']} van.")
             return
         self.A["vp"] -= f["ar"]
+        self.hang("fokusz_indit")
         F["fut"], F["hatra"] = f["id"], self.f_kor(f)
         self.log(f"Új fókusz: {f['nev']} ({self.f_kor(f)} kör, -{f['ar']} VP).")
         self.ment()
@@ -2405,9 +2874,10 @@ class Jatek:
         n = random.choice(uj)
         haz = DIAKOK[n][0]
         p = random.randint(0, 12)
-        if (A["haz"] != "Mardekár" and haz == "Mardekár" and random.random() < 0.5) or \
-                (A["haz"] == "Mardekár" and (n in HARRY_TRIO or (haz == "Griffendél" and random.random() < 0.5))):
-            p = -random.randint(15, 25)
+        if ELLENSEGES_HAZ.get(A["haz"]) == haz or (A["haz"] == "Mardekár" and n in HARRY_TRIO):
+            p = -random.randint(15, 30)
+        elif haz == "Mardekár" and random.random() < 0.4:
+            p = -random.randint(10, 20)
         A["diak"][n] = p
         self.log(f"Megismerkedtél vele: {n} ({haz}). " + ("Úgy tűnik, nem kedvel…" if p < 0 else "Kedvesnek tűnik!"))
 
@@ -2474,6 +2944,7 @@ class Jatek:
 
 
     def dolgozik(self, mid, nev, h):
+        self.hang("penz")
         self.szamol("munka")
         h = dict(h)
         if self.A["nyelv"].get("Spanyol", 0) >= 50:
@@ -2633,6 +3104,7 @@ class Jatek:
         if A["penz"]["erszeny"] < self.bolt_ar(t):
             return
         A["penz"]["erszeny"] -= self.bolt_ar(t)
+        self.hang("penz")
         self.hat(t["hatas"])
         if not t.get("fogy"):
             A["szoba"].append(t["id"])
@@ -2660,6 +3132,14 @@ class Jatek:
     # Mentés
     def p_mentes(self):
         p = self.panel
+        self.hang_var = tk.IntVar(value=1 if self.hang_be else 0)
+        hs = tk.Frame(p, bg=PAPIR)
+        hs.pack(pady=(10, 0))
+        tk.Checkbutton(hs, text="♪ Hangok bekapcsolva", variable=self.hang_var, command=self.hang_kapcsol, font=FEJ2,
+                       bg=PAPIR, fg=TINTA, activebackground=PAPIR, selectcolor=PAPIR2).pack(side="left", padx=6)
+        self.gomb(hs, "Hangpróba ♪", lambda: [self.root.after(i * 900, lambda n=n: self.hang(n)) for i, n in
+                                             enumerate(("fokusz_indit", "fokusz_kesz", "varazslat", "gyozelem"))],
+                  font=KIS).pack(side="left")
         self.cimke(p, "A játék minden lépés után automatikusan ment:\nmentesek/mentes.json",
                    SZOV, justify="center").pack(pady=14)
         for t, parancs in [("Mentés fájlba…", self.ment_fajlba), ("Betöltés fájlból…", self.betolt_fajlbol),
@@ -2760,9 +3240,15 @@ class Jatek:
         kv = A["kviddics"]
         poz = poz or (kv["szerep"] if kv["szerep"] in POSZTOK else "Hajtó")
         iskolakozi = ellen is not None
+        if not ellen and A["haz"] in ELLENSEGES_HAZ and random.random() < 0.4:
+            ellen = ELLENSEGES_HAZ[A["haz"]]
+            iskolakozi = False
         ellen = ellen or random.choice([h for h in HAZAK if h != A["haz"]])
+        rangado = ELLENSEGES_HAZ.get(A["haz"]) == ellen
         ellen_szin = HAZAK.get(ellen) or ISKOLAK.get(ellen, "#444")
         cim = f"{'Iskolaközi meccs' if iskolakozi else 'Bajnoki meccs' if eles else 'Edzőmeccs'}: {A['haz']} – {ellen}"
+        if rangado:
+            cim = "✦ RANGADÓ! ✦  " + cim
         self.cimke(self.lap, cim, FEJ, VOROS).pack()
         c = tk.Canvas(self.lap, height=310, bg="#7fb4e0", highlightthickness=0)
         c.pack(fill="x", pady=2)
@@ -2785,7 +3271,7 @@ class Jatek:
               "vissza": vissza, "eles": eles, "ellen": ellen, "poz": poz, "W": W, "H": H, "c": c,
               "labda": [W / 2, H / 2 + 25], "labda_cel": [W / 2, H / 2 + 25], "dots": [],
               "ero": 0.065 + self.ev() * 0.004 + random.uniform(0, 0.025) + (0.0 if eles else -0.02) + (0.02 if iskolakozi else 0),
-              "serules": 0}
+              "serules": 0, "rangado": rangado}
         for oldal in (0, 1):
             for j in range(7):
                 x, y = random.uniform(W * 0.2, W * 0.8), random.uniform(110, H - 40)
@@ -2805,7 +3291,8 @@ class Jatek:
         # vezérlők
         v = tk.Frame(self.lap, bg=PAPIR)
         v.pack(fill="x")
-        self.km_kom = self.cimke(v, "Lee Jordan: „Üdv mindenkinek! Kezdődik a meccs!”", ("P052", 12, "italic"), TINTA,
+        self.km_kom = self.cimke(v, "Lee Jordan: „Üdv mindenkinek! A Griffendél és a Mardekár – az évszázad rangadója! "
+                                    "A két ház UTÁLJA egymást!”" if rangado else "Lee Jordan: „Üdv mindenkinek! Kezdődik a meccs!”", ("P052", 12, "italic"), TINTA,
                                  wraplength=760, justify="left", height=2, anchor="w")
         self.km_kom.pack(fill="x", padx=6)
         s = tk.Frame(v, bg=PAPIR)
@@ -2922,6 +3409,7 @@ class Jatek:
         r = random.random()
         if r < p_us:
             km["us"] += 10
+            self.hang("gol")
             km["labda_cel"] = [W - 60, H - 100]
             self.km_kom.configure(text=random.choice([f"Lee Jordan: „GÓÓÓL! {A['haz']} szerez 10 pontot!”",
                                                       "Lee Jordan: „Gyönyörű lövés, be a középső karikába!”"]))
@@ -2955,6 +3443,7 @@ class Jatek:
         km = self.km
         if km["vege"] or km["cd"] > 0:
             return
+        self.hang("varazslat")
         kv = self.A["kviddics"]["ugyes"]
         W, H = km["W"], km["H"]
         poz = km["poz"]
@@ -2962,6 +3451,7 @@ class Jatek:
             km["cd"] = 5
             if random.random() < 0.35 + kv / 250:
                 km["us"] += 10
+                self.hang("gol")
                 km["labda_cel"] = [W - 60, H - 100]
                 self.km_kom.configure(text="Lee Jordan: „A TE LÖVÉSED! GÓL! Fantasztikus!”")
             else:
@@ -2986,7 +3476,9 @@ class Jatek:
         km["vege"] = True
         self.km_tovabb_gomb.configure(state="disabled")
         c, W, H = km["c"], km["W"], km["H"]
+        self.root.after(700, lambda: self.hang("gyozelem" if km["us"] > km["them"] else "vereseg"))
         if mi_fogtuk is True:
+            self.hang("cikesz")
             km["us"] += 150
             self.km_kom.configure(text="Lee Jordan: „ELKAPTÁK A CIKESZT! +150 pont! Vége a meccsnek!”")
         elif mi_fogtuk is False:
@@ -3005,6 +3497,8 @@ class Jatek:
             h = {"hirnev": 8, "boldog": 6, "kv": 3, "hp": 30} if nyert else {"boldog": -4, "kv": 2} if not dontetlen else {"kv": 2}
             if nyert:
                 self.A["szamlalo"]["meccs"] = self.A["szamlalo"].get("meccs", 0) + 1
+            if km.get("rangado"):                       # a rangadó a legfontosabb meccs!
+                h = {kk: (vv * 2 if vv > 0 else vv - 3) for kk, vv in h.items()}
         else:
             h = {"kv": 4, "boldog": 3} if nyert else {"kv": 2}
         b = self.gomb(self.lap, "Tovább  ➜", lambda: self.km_tovabb(h, nyert, dontetlen), bg=VOROS, fg="#f3e2b5",
@@ -3314,6 +3808,7 @@ class Jatek:
              f"\n{pb['nev']}: {t2}" + (f" (-{d_en})" if d_en else "") + (f" (visszavert: -{refl_en})" if refl_en else "")
         pb["c"].itemconfigure(pb["szoveg"], text=sz)
         pb["c"].itemconfigure(pb["jel"], text="")
+        self.hang("talalat" if d_o > 0 or d_en > 0 else "pajzs" if "pajzs" in (en[1], o[1]) else "varazslat")
         self.pb_effekt(en, pb["hegy1"], pb["hegy2"], "o", d_o > 0)
         self.pb_effekt(o, pb["hegy2"], pb["hegy1"], "en", d_en > 0)
         self.pb_frissit()
@@ -3354,6 +3849,7 @@ class Jatek:
         self.pb_kor_indit()
 
     def pb_vege(self, gyoz):
+        self.hang("gyozelem" if gyoz else "vereseg")
         pb = self.pb
         c, W = pb["c"], pb["W"]
         c.create_rectangle(W / 2 - 200, 110, W / 2 + 200, 230, fill=PAPIR, outline=ARANY, width=4)
@@ -3373,7 +3869,8 @@ class Jatek:
                "Bájitaltan": s["okos"], "Sötét varázslatok kivédése": s["varazs"] * 0.6 + s["egeszseg"] * 0.4,
                "Gyógynövénytan": s["okos"] * 0.6 + s["egeszseg"] * 0.4, "Csillagászat": s["okos"],
                "Mágiatörténet": s["okos"] * 0.9, "Repülés": A["kviddics"]["ugyes"] * 0.7 + s["egeszseg"] * 0.3,
-               "Legendás lények gondozása": (s["okos"] + s["boldog"]) / 2}.get(t, s["okos"])
+               "Legendás lények gondozása": (s["okos"] + s["boldog"]) / 2, "Jóslástan": (s["okos"] + s["boldog"]) / 2,
+               "Mugliismeret": (s["okos"] + s["boldog"]) / 2}.get(t, s["okos"])
         tanar = {"Átváltoztatástan": "Minerva McGalagony", "Bűbájtan": "Filius Flitwick",
                  "Bájitaltan": "Perselus Piton" if ev <= 5 else "Horatius Lumpsluck",
                  "Sötét varázslatok kivédése": SVK_TANAR.get(ev), "Gyógynövénytan": "Pomona Bimba",
@@ -3392,7 +3889,7 @@ class Jatek:
 
     def jegyek_valtozas(self):
         A = self.A
-        for t in aktiv_targyak(self.ev()):
+        for t in aktiv_targyak(self.ev(), self.A):
             p = A["jegy"].setdefault(t, 50)
             A["jegy"][t] = max(0, min(100, round(p + (self.targy_cel(t) - p) * 0.12 + random.uniform(-3, 3))))
         self.elismeres_ellenoriz()
@@ -3426,7 +3923,7 @@ class Jatek:
         jobb.pack(side="left", fill="both")
         self.cimke(bal, f"Bizonyítvány – {ev}. évfolyam", ("Z003", 24)).pack(anchor="w")
         self.cimke(bal, f"{A['nev']} · {A['haz']}", KIS_D, TINTA2).pack(anchor="w", pady=(0, 6))
-        targyak = aktiv_targyak(ev)
+        targyak = aktiv_targyak(ev, A)
         for t in targyak:
             pont = A["jegy"].setdefault(t, 50)
             b, n = jegy(pont)
@@ -3487,7 +3984,7 @@ class Jatek:
         self.root.update_idletasks()
         W = max(700, c.winfo_width())
         H = max(520, c.winfo_height())
-        targyak = aktiv_targyak(ev)
+        targyak = aktiv_targyak(ev, A)
         eleje = A["jegy_eleje"]
         a_eleje = self.atlag(eleje, targyak)
         a_vege = self.atlag(A["jegy"], targyak)
@@ -3843,12 +4340,13 @@ class Jatek:
                     "v": [[t, {(("@" + n) if kk == "@" else kk): (n if kk == "parbaj" else vv) for kk, vv in h.items()}, {}]
                           for t, h in v]}
         # 8) véletlen esemény (egy évben csak egyszer)
-        jo = [e for e in ESEMENYEK if e["ev"][0] <= ev <= e["ev"][1] and
+        jo = [e for e in ESEMENYEK if e["ev"][0] <= ev <= e["ev"][1] and (not e.get("haz") or A["haz"] in e["haz"]) and
               (e["ido"] == ido or (e["ido"] == "szunet" and ido in ("oszi", "teli", "tavaszi")))]
         friss = [e for e in jo if e["id"] not in A["volt"]]
         if not friss:
             return None
-        e = random.choice(friss)
+        hazas = [e for e in friss if e.get("haz")]          # a házad életéből gyakrabban jön esemény
+        e = random.choice(hazas) if hazas and random.random() < 0.35 else random.choice(friss)
         A["volt"].append(e["id"])
         return self.esemeny_csomag(e)
 
@@ -3870,6 +4368,7 @@ class Jatek:
             if i == r["tettes"]:
                 h.update({"hirnev": 15, "vp": 5, "okos": 5, "hp": 50})
                 A["szamlalo"]["rejtely"] = A["szamlalo"].get("rejtely", 0) + 1
+                self.hang("gyozelem")
                 sz = f" ✔ IGAZAD VOLT! {r['gyanu'][i]} volt a tettes! Az egész iskola rólad beszél."
             else:
                 h.update({"hirnev": -5, "boldog": -5})
@@ -3892,6 +4391,7 @@ class Jatek:
                     self.log(f"✦ ÚJ ÉREM: {nev}! ({leiras})")
                     A["hazpont"][A["haz"]] += 10
         if ujak:
+            self.hang("erem")
             messagebox.showinfo("Új érem!", "✦ " + "\n✦ ".join(ujak) + "\n\n(+10 házpont mindegyikért)")
 
     def elismeres_ellenoriz(self):
@@ -3901,8 +4401,10 @@ class Jatek:
                      "Bájitaltan": "Perselus Piton" if ev <= 5 else "Horatius Lumpsluck",
                      "Sötét varázslatok kivédése": SVK_TANAR.get(ev), "Gyógynövénytan": "Pomona Bimba",
                      "Repülés": "Madam Hooch", "Csillagászat": "Aurora Sinistra", "Mágiatörténet": "Cuthbert Binns",
-                     "Legendás lények gondozása": "Rubeus Hagrid" if ev >= 3 else "Silvanus Suettleburn"}
-        for t in aktiv_targyak(ev):
+                     "Legendás lények gondozása": "Rubeus Hagrid" if ev >= 3 else "Silvanus Suettleburn",
+                     "Rúnaismeret": "Bathsheda Babbling", "Számmisztika": "Septima Vector",
+                     "Jóslástan": "Sybill Trelawney", "Mugliismeret": "Charity Burbage"}
+        for t in aktiv_targyak(ev, A):
             kulcs = f"{ev}:{t}"
             if A["jegy"].get(t, 0) >= 85 and kulcs not in A["elismeres"]:
                 A["elismeres"].append(kulcs)
@@ -3971,6 +4473,7 @@ class Jatek:
                 self.cimke(r, "  ? ? ?  (még nem fedezted fel)", KIS_D, "#a08f6a").pack(side="left")
 
     def hely_latogat(self, hid):
+        self.hang("varazslat")
         nev, _, h = HELYEK[hid]
         h = dict(h)
         if hid == "tiltott" and random.random() < 0.2:
@@ -4059,6 +4562,7 @@ class Jatek:
             return
         c = bj["c"]
         jo_h = h == bj["recept"][bj["i"]]
+        self.hang("buborek" if jo_h else "hiba")
         jo_ho = self.bj_zold[0] <= bj["poz"] <= self.bj_zold[1]
         if not jo_h:
             bj["hiba"] += 1
@@ -4087,6 +4591,7 @@ class Jatek:
         c = bj["c"]
         A = self.A
         W = c.winfo_width() or 800
+        self.hang("robbanas" if robbant else "jo")
         if robbant:
             for _ in range(40):
                 x, y = bj["cx"] + random.uniform(-120, 120), 150 + random.uniform(-100, 80)
@@ -4402,6 +4907,7 @@ class Jatek:
             return
         k["var"] = False
         jo = o == k["jo_v"]
+        self.hang("jo" if jo else "hiba")
         if jo:
             k["jo"] += 1
         for b, oo in k["gombok"]:
@@ -4426,7 +4932,7 @@ class Jatek:
         h = {"hp": jo * 5}
         if jo >= 5:
             h["hirnev"] = 3
-        for t in aktiv_targyak(self.ev()):
+        for t in aktiv_targyak(self.ev(), self.A):
             A["jegy"][t] = max(0, min(100, A["jegy"].get(t, 50) + d))
         self.hat(h)
         self.elismeres_ellenoriz()
@@ -4572,6 +5078,7 @@ class Jatek:
             self.vizsga_kviz(lambda jo: self.iskolakozi_vege(jo >= 4, iskola, "tudáskvíz"), verseny=True)
 
     def iskolakozi_vege(self, nyert, iskola, nev):
+        self.hang("gyozelem" if nyert else "vereseg")
         A = self.A
         if nyert:
             h = {"hirnev": 12, "hp": 40, "vp": 4, "boldog": 6}
@@ -4591,11 +5098,12 @@ class Jatek:
         self.torol()
         A = self.A
         ev = self.ev()
-        t = random.choice(aktiv_targyak(ev))
+        t = random.choice(aktiv_targyak(ev, A))
         tanar = {"Átváltoztatástan": "McGalagony", "Bűbájtan": "Flitwick", "Bájitaltan": "Piton" if ev <= 5 else "Lumpsluck",
                  "Sötét varázslatok kivédése": SVK_TANAR.get(ev, "Carrow").split()[-1], "Gyógynövénytan": "Bimba",
                  "Csillagászat": "Sinistra", "Mágiatörténet": "Binns", "Repülés": "Hooch",
-                 "Legendás lények gondozása": "Hagrid" if ev >= 3 else "Suettleburn"}[t]
+                 "Legendás lények gondozása": "Hagrid" if ev >= 3 else "Suettleburn", "Rúnaismeret": "Babbling",
+                 "Számmisztika": "Vector", "Jóslástan": "Trelawney", "Mugliismeret": "Burbage"}.get(t, "Dumbledore")
         fej = tk.Frame(self.lap, bg=PAPIR)
         fej.pack(fill="x")
         self.esemeny_kep(fej, {"Bájitaltan": "bájital", "Csillagászat": "csillag", "Repülés": "seprű",
@@ -4604,23 +5112,25 @@ class Jatek:
         jobb = tk.Frame(fej, bg=PAPIR)
         jobb.pack(side="left", fill="x", expand=True)
         self.cimke(jobb, f"Mai óra: {t}", ("Z003", 30)).pack(anchor="w")
+        par = KOZOS_ORA.get(t, {}).get(A["haz"]) or random.choice([h for h in HAZAK if h != A["haz"]])
+        self.cimke(jobb, f"Közös óra a {HAZ_TOBBES[par]}" + (" – Piton megint a mardekárosoknak kedvez…" if
+                   t == "Bájitaltan" and ev <= 5 and "Mardekár" in (A["haz"], par) else ""),
+                   ("P052", 11, "bold"), HAZAK[par]).pack(anchor="w")
         self.cimke(jobb, f"Tanár: {tanar} professzor · Az óra végén kiderül, ki volt a legjobb az osztályban!\n"
                          "1. hely: +2 jegy · 2.: +1 · 3.: +½ · utolsó előtti: -1 · utolsó: -2", KIS_D, TINTA2,
                    justify="left").pack(anchor="w")
-        self.ora = {"t": t, "vissza": vissza, "jo": 0, "ossz": 1}
+        self.ora = {"t": t, "vissza": vissza, "jo": 0, "ossz": 1, "par": par}
         self.ora_keret = tk.Frame(self.lap, bg="#f3e6c4", padx=16, pady=12, highlightthickness=3, highlightbackground=ARANY)
         self.ora_keret.pack(fill="both", expand=True, padx=20, pady=10)
-        if t == "Bűbájtan":
-            self.ora_palca()
-        elif t == "Bájitaltan":
-            nev, _, recept = [b for b in BAJITALOK if b[1] <= ev][-1]
-            self.ora_sorrend(f"Főzd meg: {nev}! Jegyezd meg a hozzávalók sorrendjét!", recept,
-                             random.sample([h for h in HOZZAVALOK if h not in recept], 3))
-        elif t == "Csillagászat":
-            self.ora_sorrend("Kattints a bolygókra a Naptól kifelé haladva! (Előbb nézd meg a helyes sorrendet.)",
-                             BOLYGOK, [], mutat=ev >= 3)
+        tipus, jcim, extra = random.choice(ORA_JATEKOK.get(t, [("kerdes", "Kvíz", None)]))
+        if tipus == "celzas":
+            self.ora_celzas(jcim, extra)
+        elif tipus == "celpont":
+            self.ora_celpont(jcim, *extra)
+        elif tipus == "kockazat":
+            self.ora_kockazat(jcim, extra)
         else:
-            self.ora_kerdesek = random.sample(ORA_KERDES[t], 3)
+            self.ora_kerdesek = random.sample(ORA_KERDES.get(t, ORA_KERDES["Mágiatörténet"]), 3)
             self.ora["ossz"] = 3
             self.ora_kerdes(0)
 
@@ -4643,6 +5153,7 @@ class Jatek:
                       wraplength=680, pady=6).pack(fill="x", pady=3)
 
     def ora_valasz(self, i, jo, helyes):
+        self.hang("jo" if jo else "hiba")
         if jo:
             self.ora["jo"] += 1
         self.ora_torol()
@@ -4729,8 +5240,16 @@ class Jatek:
         t = o["t"]
         ev = self.ev()
         sajat = max(0, min(100, round(arany * 85 + (A["s"][ORA_STAT[t]] - 40) / 4 + random.uniform(-3, 3))))
-        tarsak = [n for n, (h, e) in DIAKOK.items() if e <= ev]
+        par = o.get("par") or random.choice([h for h in HAZAK if h != A["haz"]])
+        tarsak = [n for n, (h, e) in DIAKOK.items() if e <= ev and h in (A["haz"], par)
+                  and n not in IDOSEBB and n not in FIATALABB]
+        if len(tarsak) < 7:
+            tarsak += [n for n, (h, e) in DIAKOK.items() if e <= ev and n not in tarsak and n not in IDOSEBB
+                       and n not in FIATALABB]
         tarsak = random.sample(tarsak, min(7, len(tarsak)))
+        piton = t == "Bájitaltan" and ev <= 5
+        if piton:                                            # Piton részrehajlása
+            sajat = max(0, min(100, sajat + (6 if A["haz"] == "Mardekár" else -6 if A["haz"] == "Griffendél" else 0)))
         eredm = []
         for n in tarsak:
             p = random.gauss(58, 15)
@@ -4740,6 +5259,8 @@ class Jatek:
                 p += {"Bájitaltan": -20, "Gyógynövénytan": 35}.get(t, 0)
             if n in ("Harry Potter", "Ginny Weasley") and t == "Repülés":
                 p += 30
+            if piton:
+                p += {"Mardekár": 8, "Griffendél": -6}.get(DIAKOK.get(n, ("", 1))[0], 0)
             eredm.append((n, max(3, min(100, round(p)))))
         eredm.append((A["nev"] + " (te)", sajat))
         eredm.sort(key=lambda x: -x[1])
@@ -4765,6 +5286,7 @@ class Jatek:
         self.ment()
         self.ora_torol()
         k = self.ora_keret
+        self.hang("gyozelem" if hely <= 3 else "vereseg" if hely >= db - 1 else "esemeny")
         self.cimke(k, f"Az eredményed: {sajat} pont – {hely}. hely!", ("URW Bookman", 18, "bold"),
                    ZOLD2 if hely <= 3 else VOROS if hely >= db - 1 else TINTA).pack()
         valt = {2: "+2 jegy!", 1: "+1 jegy!", 0.5: "+½ jegy!", 0: "a jegyed nem változott", -1: "-1 jegy…", -2: "-2 jegy…"}[jegy_d]
@@ -4815,6 +5337,7 @@ class Jatek:
             self.szamol("kihivas")
             self.log(f"✦ NAPI KIHÍVÁS TELJESÍTVE: {k['sz']} ({hat_szoveg(h)})")
             self.ment()
+            self.hang("erem")
             messagebox.showinfo("Kihívás teljesítve!", f"✦ {k['sz']}\n\nJutalom: {hat_szoveg(h)}")
 
     # ================= HÁZIÁLLATOK =================
@@ -4833,6 +5356,7 @@ class Jatek:
         return nev
 
     def allat_jatek(self, tid):
+        self.hang("allat")
         A = self.A
         elotte = self.allat_szint(tid)
         A["allat_xp"][tid] = A["allat_xp"].get(tid, 0) + 4
@@ -4855,6 +5379,7 @@ class Jatek:
         return x - 100, y + 20
 
     def boss_harc(self, vissza):
+        self.hang("boss")
         ev = self.ev()
         nev, szin, hp, lepesek, leiras = BOSSOK.get(ev, BOSSOK[7])
         if not messagebox.askyesno("FŐELLENSÉG!", f"✦ {nev} ✦\n\n{leiras}\n\nSzembeszállsz vele?"):
@@ -4879,6 +5404,7 @@ class Jatek:
 
     # ================= RAJTAÜTÉS A FOLYOSÓN =================
     def rajtautes(self, nevek):
+        self.hang("talalat")
         A = self.A
         ev = self.ev()
         lista = nevek.split("|")
@@ -4899,8 +5425,296 @@ class Jatek:
         self.parbaj(" + ".join(n.split()[0] for n in lista), vege, 0,
                     boss={"hp": 70 + ev * 15, "lepesek": RAJTA_LEPESEK, "szin": "#3a3a4a", "csoport": True})
 
+    # ================= ÓRA-JÁTÉKOK: célzás, célpont, kockázat =================
+    def ora_celzas(self, cim, ikon):
+        o = self.ora
+        o.update(proba=0, pont=0.0, ossz=3, var=False)
+        k = self.ora_keret
+        self.cimke(k, cim, FEJ2, wraplength=720).pack(pady=4)
+        self.cimke(k, "Nyomd meg a MOST! gombot (vagy a szóközt), amikor a jel a zöld sávban van. 3 próbálkozás.",
+                   KIS_D, TINTA2).pack()
+        c = tk.Canvas(k, width=640, height=110, bg="#2a2040", highlightthickness=2, highlightbackground=ARANY)
+        c.pack(pady=8)
+        self.cl = {"c": c, "x": 20.0, "dir": 1, "ikon": ikon}
+        self.cl_info = self.cimke(k, "", ("URW Bookman", 13, "bold"), TINTA)
+        self.cl_info.pack()
+        self.cl_gomb = self.gomb(k, "MOST!  ✦", self.cl_most, bg=VOROS, fg="#f3e2b5", font=("URW Bookman", 16, "bold"), padx=30)
+        self.cl_gomb.pack(pady=6)
+        self.root.bind("<space>", lambda e: self.cl_most())
+        self.cl_uj()
+
+    def cl_uj(self):
+        cl, o = self.cl, self.ora
+        szel = [120, 90, 66][o["proba"]]
+        cl["z0"] = random.uniform(60, 640 - 60 - szel)
+        cl["z1"] = cl["z0"] + szel
+        cl["seb"] = 5 + o["proba"] * 1.2
+        o["var"] = True
+        self.cl_gomb.configure(state="normal")
+        self.cl_tick()
+
+    def cl_tick(self):
+        cl, o = self.cl, self.ora
+        c = cl["c"]
+        if not c.winfo_exists():
+            return
+        if o["var"]:
+            cl["x"] += cl["seb"] * cl["dir"]
+            if cl["x"] > 620 or cl["x"] < 20:
+                cl["dir"] *= -1
+        c.delete("all")
+        c.create_rectangle(20, 45, 620, 70, fill="#4a3a60", outline="")
+        c.create_rectangle(cl["z0"], 40, cl["z1"], 75, fill="#3fae4f", outline="#9fffaa", width=2)
+        c.create_text(cl["x"], 25, text=cl["ikon"], font=("DejaVu Sans", 18, "bold"), fill="#ffd36b")
+        c.create_line(cl["x"], 38, cl["x"], 80, fill="#ffd36b", width=4)
+        c.create_text(320, 95, text=f"Próbálkozás: {min(3, o['proba'] + 1)}/3   ·   Pont: {o['pont']:.1f}",
+                      font=("P052", 10, "bold"), fill="#f3e2b5")
+        if o["var"]:
+            self.anim_id = self.root.after(30, self.cl_tick)
+
+    def cl_most(self):
+        cl, o = self.cl, self.ora
+        if not o.get("var"):
+            return
+        o["var"] = False
+        self.cl_gomb.configure(state="disabled")
+        x, z0, z1 = cl["x"], cl["z0"], cl["z1"]
+        kozep = (z0 + z1) / 2
+        if z0 <= x <= z1:
+            p = 1.0 if abs(x - kozep) < (z1 - z0) / 4 else 0.8
+            sz = "TÖKÉLETES!" if p == 1 else "Szép!"
+        elif z0 - 30 <= x <= z1 + 30:
+            p, sz = 0.4, "Majdnem…"
+        else:
+            p, sz = 0.0, "Mellé!"
+        o["pont"] += p
+        self.hang("jo" if p >= 0.8 else "varazslat" if p > 0 else "hiba")
+        o["proba"] += 1
+        self.cl_info.configure(text=sz, fg=ZOLD2 if p >= 0.8 else (ARANY if p > 0 else VOROS))
+        self.cl_tick()
+        if o["proba"] >= 3:
+            self.root.unbind("<space>")
+            self.anim_id = self.root.after(900, lambda: self.ora_eredmeny(o["pont"] / 3))
+        else:
+            self.anim_id = self.root.after(900, self.cl_uj)
+
+    def ora_celpont(self, cim, nev, szin):
+        o = self.ora
+        o.update(db=0, talalt=0, ossz=10)
+        k = self.ora_keret
+        self.cimke(k, cim, FEJ2, wraplength=720).pack(pady=4)
+        self.cimke(k, f"Kattints a felbukkanó {nev}, mielőtt eltűnnek! 10 darab jön.", KIS_D, TINTA2).pack()
+        c = tk.Canvas(k, width=640, height=260, bg="#1e2a1e" if szin == "zold" else "#1a1430", highlightthickness=2,
+                      highlightbackground=ARANY, cursor="crosshair")
+        c.pack(pady=6)
+        for _ in range(40):
+            x, y = random.uniform(0, 640), random.uniform(0, 260)
+            c.create_oval(x, y, x + 2, y + 2, fill="#4a4a6a", outline="")
+        self.cp = {"c": c, "nev": nev, "szin": {"zold": "#7fdc6f", "arany": "#ffd36b", "lila": "#c77dff",
+                                                "piros": "#ff6a4a"}.get(szin, "#ffd36b")}
+        self.cp_info = self.cimke(k, "Figyelj…", ("URW Bookman", 13, "bold"), TINTA)
+        self.cp_info.pack()
+        self.anim_id = self.root.after(900, self.cp_kovetkezo)
+
+    def cp_kovetkezo(self):
+        o, cp = self.ora, self.cp
+        c = cp["c"]
+        if not c.winfo_exists():
+            return
+        c.delete("cel")
+        if o["db"] >= 10:
+            return self.anim_id_set(self.root.after(600, lambda: self.ora_eredmeny(o["talalt"] / 10)))
+        o["db"] += 1
+        x, y = random.uniform(40, 600), random.uniform(40, 220)
+        r = 26
+        c.create_oval(x - r - 8, y - r - 8, x + r + 8, y + r + 8, fill="", outline=cp["szin"], width=1, tags="cel")
+        c.create_oval(x - r, y - r, x + r, y + r, fill=cp["szin"], outline="white", width=2, tags="cel")
+        c.create_text(x, y, text="✦", font=("P052", 16, "bold"), fill="#222", tags="cel")
+        c.tag_bind("cel", "<Button-1>", lambda e: self.cp_talalat())
+        o["aktiv"] = True
+        ido = max(1100, 1600 - self.ev() * 50)
+        self.anim_id = self.root.after(ido, self.cp_elmult)
+
+    def anim_id_set(self, i):
+        self.anim_id = i
+
+    def cp_elmult(self):
+        o = self.ora
+        if o.get("aktiv"):
+            o["aktiv"] = False
+            self.cp_info.configure(text=f"Elszökött!   Találat: {o['talalt']}/{o['db']}", fg=VOROS)
+            self.cp_kovetkezo()
+
+    def cp_talalat(self):
+        o = self.ora
+        if not o.get("aktiv"):
+            return
+        self.hang("talalat")
+        o["aktiv"] = False
+        o["talalt"] += 1
+        if self.anim_id:
+            self.root.after_cancel(self.anim_id)
+        self.cp_info.configure(text=f"TALÁLT!   Találat: {o['talalt']}/{o['db']}", fg=ZOLD2)
+        self.cp["c"].delete("cel")
+        self.anim_id = self.root.after(350, self.cp_kovetkezo)
+
+    def ora_kockazat(self, cim, lepesek):
+        o = self.ora
+        o.update(lepes=0, pont=0, ossz=len(lepesek), lepesek=lepesek, kesz=False)
+        k = self.ora_keret
+        self.cimke(k, cim, FEJ2, wraplength=720).pack(pady=4)
+        self.cimke(k, "Minden lépés pontot ér, de egyre kockázatosabb! Ha elrontod, a pontjaid fele elvész. "
+                      "Bármikor megállhatsz és beadhatod.", KIS_D, TINTA2, wraplength=720).pack()
+        self.kz_c = tk.Canvas(k, width=640, height=120, bg="#f8f0d8", highlightthickness=2, highlightbackground=ARANY)
+        self.kz_c.pack(pady=6)
+        self.kz_info = self.cimke(k, "", ("URW Bookman", 13, "bold"), TINTA, wraplength=700)
+        self.kz_info.pack()
+        g = tk.Frame(k, bg="#f3e6c4")
+        g.pack(pady=4)
+        self.kz_tovabb = self.gomb(g, "", self.kz_lep, bg=VOROS, fg="#f3e2b5", font=FEJ2, padx=14)
+        self.kz_tovabb.pack(side="left", padx=6)
+        self.kz_bead = self.gomb(g, "Megállok, beadom ✔", self.kz_vege, bg=TINTA, fg=PAPIR, font=FEJ2, padx=14)
+        self.kz_bead.pack(side="left", padx=6)
+        self.kz_rajz()
+
+    def kz_esely(self):
+        return [95, 85, 75, 65, 55, 45, 40][min(6, self.ora["lepes"])]
+
+    def kz_rajz(self, hiba=False):
+        o = self.ora
+        c = self.kz_c
+        c.delete("all")
+        n = o["ossz"]
+        for i, nev in enumerate(o["lepesek"]):
+            x0 = 20 + i * (600 / n)
+            kesz = i < o["lepes"]
+            c.create_rectangle(x0 + 3, 20, x0 + 600 / n - 3, 70,
+                               fill=(VOROS if hiba and i == o["lepes"] else ZOLD if kesz else "#e3d3a8"), outline=TINTA2)
+            c.create_text(x0 + 300 / n, 45, text=nev, font=("P052", 9, "bold"), width=600 / n - 8,
+                          fill="white" if kesz else TINTA)
+        c.create_text(320, 95, text=f"Pont: {o['pont']} / {n}", font=("URW Bookman", 13, "bold"), fill=TINTA)
+        if not o["kesz"] and o["lepes"] < n:
+            self.kz_tovabb.configure(text=f"Merem! Következő: {o['lepesek'][o['lepes']]} ({self.kz_esely()}% esély)")
+
+    def kz_lep(self):
+        o = self.ora
+        if o["kesz"]:
+            return
+        if random.random() * 100 < self.kz_esely():
+            self.hang("varazslat")
+            o["lepes"] += 1
+            o["pont"] += 1
+            self.kz_info.configure(text=random.choice(["Sikerült!", "Szuper!", "Ez az!", "Tökéletes!"]), fg=ZOLD2)
+            self.kz_rajz()
+            if o["lepes"] >= o["ossz"]:
+                self.kz_info.configure(text="MINDET MEGCSINÁLTAD! Fantasztikus!", fg=ZOLD2)
+                self.kz_vege()
+        else:
+            o["pont"] = o["pont"] // 2
+            self.hang("robbanas")
+            self.kz_rajz(hiba=True)
+            self.kz_info.configure(text="HOPPÁ! Elrontottad… a pontjaid fele elveszett.", fg=VOROS)
+            self.kz_vege()
+
+    def kz_vege(self):
+        o = self.ora
+        if o["kesz"]:
+            return
+        o["kesz"] = True
+        self.kz_tovabb.configure(state="disabled")
+        self.kz_bead.configure(state="disabled")
+        self.kz_rajz()
+        self.anim_id = self.root.after(1100, lambda: self.ora_eredmeny(o["pont"] / o["ossz"]))
+
+    # ================= TANTÁRGYVÁLASZTÁS =================
+    def targyvalasztas(self, vissza):
+        self.torol()
+        A = self.A
+        self.cimke(self.lap, "Tantárgyválasztás", CIM).pack()
+        self.cimke(self.lap, "A 3. évtől új tantárgyakat vehetsz fel. Válassz legalább 2-t, legfeljebb 3-at!",
+                   SZOV_D, TINTA2).pack(pady=4)
+        self.tv = {}
+        keret = tk.Frame(self.lap, bg=PAPIR)
+        keret.pack(fill="x", padx=30, pady=8)
+        for t, (tanar, leiras) in VALASZTHATO.items():
+            v = tk.IntVar(value=0)
+            self.tv[t] = v
+            r = tk.Frame(keret, bg=PAPIR2, padx=10, pady=6, highlightthickness=1, highlightbackground=TINTA2)
+            r.pack(fill="x", pady=3)
+            tk.Checkbutton(r, text=t, variable=v, font=FEJ2, bg=PAPIR2, fg=TINTA, activebackground=PAPIR2,
+                           selectcolor=PAPIR, command=self.tv_frissit).pack(anchor="w")
+            self.cimke(r, f"{tanar} · {leiras}", KIS_D, TINTA2, wraplength=700, justify="left").pack(anchor="w", padx=26)
+        self.tv_cimke = self.cimke(self.lap, "Kiválasztva: 0", FEJ2, VOROS)
+        self.tv_cimke.pack()
+        self.gomb(self.lap, "Beiratkozom  ✒", lambda: self.tv_kesz(vissza), bg=VOROS, fg="#f3e2b5", font=FEJ, padx=20).pack(pady=8)
+
+    def tv_frissit(self):
+        db = sum(v.get() for v in self.tv.values())
+        self.tv_cimke.configure(text=f"Kiválasztva: {db}" + ("  ✔" if 2 <= db <= 3 else "  (2 vagy 3 kell)"),
+                                fg=ZOLD2 if 2 <= db <= 3 else VOROS)
+
+    def tv_kesz(self, vissza):
+        A = self.A
+        valasztott = [t for t, v in self.tv.items() if v.get()]
+        if not 2 <= len(valasztott) <= 3:
+            messagebox.showinfo("Tantárgyválasztás", "Legalább 2, legfeljebb 3 tantárgyat válassz!")
+            return
+        A["valaszthato"] = valasztott
+        for t in valasztott:
+            A["jegy"].setdefault(t, 52 + A["s"]["okos"] // 6)
+            A["jegy_eleje"].setdefault(t, A["jegy"][t])
+        self.log(f"✦ Felvett tantárgyaid a 3. évtől: {', '.join(valasztott)}.")
+        self.ment()
+        vissza()
+
+    def ravasz_valasztas(self, vissza):
+        self.torol()
+        A = self.A
+        targyak = aktiv_targyak(5, A)
+        if not A.get("rbf"):
+            A["rbf"] = {t: jegy(A["jegy"].get(t, 50))[0] for t in targyak}
+        rbf = A["rbf"]
+
+        def mehet(t):
+            return JEGY_ERTEK[rbf.get(t, "T")] >= (4 if t == "Bájitaltan" else 5)
+        jo = [t for t in targyak if mehet(t)]
+        if len(jo) < 3:                                 # pótfelvétel a legjobb jegyekből
+            for t in sorted(targyak, key=lambda x: -A["jegy"].get(x, 0)):
+                if t not in jo and len(jo) < 3:
+                    jo.append(t)
+        self.cimke(self.lap, "RAVASZ-tantárgyak", CIM).pack()
+        self.cimke(self.lap, "Az RBF-jegyeid alapján választhatsz. Legalább V (Bájitaltanból E) kell. "
+                             "Válassz 3–6 tantárgyat a 6. és 7. évre!", SZOV_D, TINTA2, wraplength=760).pack(pady=4)
+        self.rv = {}
+        keret = tk.Frame(self.lap, bg=PAPIR)
+        keret.pack(fill="x", padx=30, pady=6)
+        for t in targyak:
+            b = rbf.get(t, "T")
+            v = tk.IntVar(value=0)
+            self.rv[t] = v
+            r = tk.Frame(keret, bg=PAPIR2 if t in jo else "#d8c79c", padx=10, pady=4)
+            r.pack(fill="x", pady=2)
+            tk.Checkbutton(r, text=t, variable=v, font=FEJ2, bg=r["bg"], fg=TINTA, activebackground=r["bg"],
+                           selectcolor=PAPIR, state="normal" if t in jo else "disabled").pack(side="left")
+            self.cimke(r, f"RBF: {b}", ("URW Bookman", 14, "bold"), JEGY_SZIN[b]).pack(side="right")
+            if t not in jo:
+                self.cimke(r, "nem elég jó jegy", KIS_D, VOROS).pack(side="right", padx=10)
+        self.gomb(self.lap, "Kiválasztom  ✒", lambda: self.rv_kesz(vissza), bg=VOROS, fg="#f3e2b5", font=FEJ, padx=20).pack(pady=8)
+
+    def rv_kesz(self, vissza):
+        A = self.A
+        valasztott = [t for t, v in self.rv.items() if v.get()]
+        if not 3 <= len(valasztott) <= 6:
+            messagebox.showinfo("RAVASZ", "3–6 tantárgyat válassz!")
+            return
+        A["ravasz"] = valasztott
+        self.log(f"✦ RAVASZ-tantárgyaid: {', '.join(valasztott)}.")
+        self.ment()
+        vissza()
+
     # --- KÖR VÉGE ---
     def kovetkezo(self):
+        self.hang("kor")
         A = self.A
         A["elozo"] = dict(A["s"])            # ehhez képest mutatjuk a ▲/▼ változást
         ido_most = self.ido()
@@ -4962,6 +5776,7 @@ class Jatek:
                     F["kesz"].append(f["id"])
                     F["fut"] = None
                     msg.append(f"✔ Fókusz kész: {f['nev']} ({hat_szoveg(f['hatas'])}).")
+                    self.root.after(500, lambda: self.hang("fokusz_kesz"))
 
         # gyengélkedő
         A["akcio"] = AKCIO_KOR + A["akcio_plusz"]
@@ -5007,6 +5822,10 @@ class Jatek:
             lepesek.append(self.vizsga_kviz)
         if k == 20:
             lepesek.append(self.evvegi_konyv)
+            if ev == 2:
+                lepesek.append(self.targyvalasztas)
+            if ev == 5:
+                lepesek.append(self.ravasz_valasztas)
             if ev == 7 and not A.get("befejezes"):
                 lepesek.append(self.befejezes)
         self.lancolat(lepesek)
@@ -5014,11 +5833,13 @@ class Jatek:
     def uj_ev(self, ev):
         A = self.A
         A["volt"] = []
-        for t in aktiv_targyak(ev):
+        for t in aktiv_targyak(ev, A):
             A["jegy"].setdefault(t, 52 + A["s"]["okos"] // 6)
         A["jegy_eleje"] = dict(A["jegy"])
         A["hazpont"] = {h: 0 for h in HAZAK}
         self.rang_ellenoriz(ev)
+        if ev >= 4 and not A.get("roxmorts"):
+            A["lanc"] = "engedely"
         if ev in REJTELYEK:
             self.log(f"Új rejtély vár rád ebben az évben: „{REJTELYEK[ev]['cim']}”. Figyeld a nyomokat!")
         self.log(f"✦ Új év, új lehetőségek: a fókuszfád kibővült, és új varázslatokat tanulhatsz ({ev}. évfolyam)!")
