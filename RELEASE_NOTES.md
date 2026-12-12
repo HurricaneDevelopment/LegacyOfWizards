@@ -1,7 +1,9 @@
-## Legacy of Wizards 0.1.0 — first public build
+## Legacy of Wizards 0.1.1 — release pipeline fix
 
-**The game is still under development.** This is an early, playable
-prototype — expect bugs, rough edges, and missing content.
+**The game is still under development.** No gameplay changes in this
+build — v0.1.0's release run failed partway through (the Windows job
+couldn't find `makensis.exe`), so no installer was published for it. This
+release re-runs the same 0.1.0 content with that fixed.
 
 ### What's in this build
 - Character creation (name, gender, blood status) and a Sorting Hat scene

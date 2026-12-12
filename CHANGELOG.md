@@ -3,6 +3,17 @@
 All notable changes to Legacy of Wizards are documented here.
 The game is still under development.
 
+## [0.1.1] - 2026-12-12
+
+No gameplay changes. The v0.1.0 release build failed partway through
+because the CI job couldn't find `makensis.exe` after installing NSIS, so
+no Windows installer was published for that tag.
+
+### Fixed
+- Release pipeline: the Windows job now locates `makensis.exe` reliably
+  (via `Get-Command`/`Get-ChildItem`) instead of assuming a hardcoded
+  install path, and fails loudly on a real build error.
+
 ## [0.1.0] - 2026-12-12
 
 First public build of the prototype.
