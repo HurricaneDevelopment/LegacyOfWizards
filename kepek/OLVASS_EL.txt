@@ -1,0 +1,3 @@
+Saját ház-képek: ha ide teszel PNG képet ezekkel a nevekkel, a játék a rajzolt pajzs helyett ezt mutatja:
+  griffendel.png   mardekar.png   hollohat.png   hugrabug.png
+(bármilyen méret jó, a játék magától kicsinyíti)

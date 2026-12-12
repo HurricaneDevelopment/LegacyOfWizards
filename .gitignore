@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+mentesek/*.json
+!mentesek/.gitkeep
+build/
+dist/
+*.spec
+*.deb
+*.rpm
+*.exe
+*.nupkg

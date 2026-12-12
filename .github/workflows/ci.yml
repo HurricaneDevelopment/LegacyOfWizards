@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk xvfb
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Byte-compile
+        run: python3 -m py_compile legacy_of_wizards.py
+
+      - name: Smoke-test import under a virtual display
+        run: |
+          xvfb-run -a python3 -c "
+          import tkinter
+          tkinter.Tk().destroy()
+          import legacy_of_wizards
+          "

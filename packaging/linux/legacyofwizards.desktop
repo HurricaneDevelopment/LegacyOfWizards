@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Legacy of Wizards
+Comment=A magic-school life-simulation game (in development)
+Exec=legacyofwizards
+Icon=applications-games
+Terminal=false
+Categories=Game;
