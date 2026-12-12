@@ -3,6 +3,21 @@
 All notable changes to Legacy of Wizards are documented here.
 The game is still under development.
 
+## [0.1.4] - 2026-12-12
+
+No gameplay changes. Found the real cause of the Windows build failures
+via the job log: the PyInstaller `--onefile` bootloader was being built
+successfully, then deleted moments later (Windows Defender's heuristics
+flag and quarantine single-file PyInstaller executables on GitHub-hosted
+runners), so NSIS could never find it.
+
+### Fixed
+- Release pipeline: build the Windows app with PyInstaller `--onedir`
+  instead of `--onefile` (not flagged by Defender), and have NSIS package
+  the resulting folder directly via `makensis.exe` (dropped the
+  third-party action, which failed silently for the same underlying
+  reason).
+
 ## [0.1.3] - 2026-12-12
 
 No gameplay changes. v0.1.2 switched the Windows job to the

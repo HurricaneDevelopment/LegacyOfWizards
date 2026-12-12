@@ -1,9 +1,11 @@
-## Legacy of Wizards 0.1.3 — release pipeline fix
+## Legacy of Wizards 0.1.4 — release pipeline fix
 
 **The game is still under development.** No gameplay changes in this
-build. v0.1.0 through v0.1.2 all failed to produce a Windows installer;
-this release keeps installing NSIS via Chocolatey and runs it through the
-`joncloud/makensis-action` GitHub Action.
+build. v0.1.0 through v0.1.3 all failed to produce a Windows installer
+because Windows Defender was quarantining the PyInstaller `--onefile`
+executable moments after it was built. This release switches to
+PyInstaller `--onedir`, which isn't flagged, and packages that folder
+directly with NSIS.
 
 ### What's in this build
 - Character creation (name, gender, blood status) and a Sorting Hat scene

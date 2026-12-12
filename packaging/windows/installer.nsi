@@ -1,6 +1,9 @@
 ; NSIS installer script for Legacy of Wizards.
-; Expects dist\LegacyOfWizards.exe (built with PyInstaller) to exist next to
-; this script's working directory (see .github/workflows/release.yml).
+; Expects dist\LegacyOfWizards\ (a PyInstaller --onedir build) to exist next
+; to this script's working directory (see .github/workflows/release.yml).
+; --onedir is used instead of --onefile because the onefile bootloader is
+; frequently flagged and deleted by Windows Defender's heuristics on
+; GitHub-hosted runners.
 
 !define APPNAME "Legacy of Wizards"
 !define COMPANY "HurricaneDevelopment"
@@ -20,7 +23,7 @@ UninstPage instfiles
 
 Section "Install"
   SetOutPath "$INSTDIR"
-  File "dist\LegacyOfWizards.exe"
+  File /r "dist\LegacyOfWizards\*.*"
 
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
   CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\LegacyOfWizards.exe"
@@ -39,9 +42,7 @@ Section "Install"
 SectionEnd
 
 Section "Uninstall"
-  Delete "$INSTDIR\LegacyOfWizards.exe"
-  Delete "$INSTDIR\Uninstall.exe"
-  RMDir "$INSTDIR"
+  RMDir /r "$INSTDIR"
 
   Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
   RMDir "$SMPROGRAMS\${APPNAME}"

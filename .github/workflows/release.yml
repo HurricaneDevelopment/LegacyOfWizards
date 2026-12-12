@@ -53,7 +53,7 @@ jobs:
 
       - name: Build executable with PyInstaller
         run: >
-          pyinstaller --onefile --windowed --name LegacyOfWizards
+          pyinstaller --onedir --windowed --name LegacyOfWizards
           --add-data "kepek;kepek"
           legacy_of_wizards.py
 
@@ -61,10 +61,10 @@ jobs:
         run: choco install nsis -y --no-progress
 
       - name: Build installer
-        uses: joncloud/makensis-action@v5.0
-        with:
-          script-file: packaging/windows/installer.nsi
-          arguments: /DVERSION=${{ env.VERSION }}
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\NSIS\makensis.exe" "/DVERSION=$env:VERSION" packaging\windows\installer.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE" }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
