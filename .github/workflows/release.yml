@@ -89,9 +89,7 @@ jobs:
           draft: true
           prerelease: true
           name: "Legacy of Wizards ${{ github.ref_name }} (development build)"
-          body: |
-            Automated development build. **The game is still under
-            development** — expect bugs and missing content.
+          body_path: RELEASE_NOTES.md
           files: |
             artifacts/linux-packages/*.deb
             artifacts/linux-packages/*.rpm

@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to Legacy of Wizards are documented here.
+The game is still under development.
+
+## [0.1.0] - 2026-12-12
+
+First public build of the prototype.
+
+### Added
+- Character creation on a parchment sheet: name, gender, and blood status
+  (Pure-blood / Half-blood / Muggle-born), each with its own starting
+  bonuses and money.
+- Sorting Hat scene and house selection (Gryffindor, Slytherin, Ravenclaw,
+  Hufflepuff), each with a unique perk and its own 11-focus focus tree,
+  plus a shared focus tree available to every house.
+- Turn-based life simulation (1 turn = 2 weeks, 26 turns/year, 7 years),
+  with stats (Health, Happiness, Intelligence, Magical Power, Fame),
+  magic points, and money (purse + Gringotts vault).
+- Life events with branching choices, including chance-based outcomes and
+  rival duels.
+- Turn-based dueling (attack / shield / trick, rock-paper-scissors style).
+- Quidditch basics (reserve/tryouts, practice matches).
+- Achievements, save/load, and autosave to `mentesek/mentes.json`.
+
+### Known limitations
+- Interface text is Hungarian only.
+- Many planned systems (full elective lessons and grades, the mystery
+  subplot, a recurring rival storyline, richer Quidditch matches) are not
+  implemented yet.
+- No custom house-crest artwork is bundled yet; the game draws simple
+  crests when `kepek/*.png` files are absent.
