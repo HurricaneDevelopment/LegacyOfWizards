@@ -57,8 +57,11 @@ jobs:
           --add-data "kepek;kepek"
           legacy_of_wizards.py
 
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+
       - name: Build installer
-        uses: joncloud/makensis-action@v4
+        uses: joncloud/makensis-action@v5.0
         with:
           script-file: packaging/windows/installer.nsi
           arguments: /DVERSION=${{ env.VERSION }}
