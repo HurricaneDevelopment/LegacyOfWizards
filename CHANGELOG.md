@@ -3,6 +3,16 @@
 All notable changes to Legacy of Wizards are documented here.
 The game is still under development.
 
+## [0.1.2] - 2026-12-12
+
+No gameplay changes. v0.1.1's fix for the Windows job still couldn't
+reliably find `makensis.exe` after a `choco install nsis`.
+
+### Fixed
+- Release pipeline: build the Windows installer with the
+  `joncloud/makensis-action` GitHub Action, which installs and invokes
+  NSIS itself, instead of hand-rolling the NSIS install/lookup.
+
 ## [0.1.1] - 2026-12-12
 
 No gameplay changes. The v0.1.0 release build failed partway through

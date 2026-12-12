@@ -1,9 +1,10 @@
-## Legacy of Wizards 0.1.1 — release pipeline fix
+## Legacy of Wizards 0.1.2 — release pipeline fix
 
 **The game is still under development.** No gameplay changes in this
-build — v0.1.0's release run failed partway through (the Windows job
-couldn't find `makensis.exe`), so no installer was published for it. This
-release re-runs the same 0.1.0 content with that fixed.
+build. v0.1.0 and v0.1.1 both failed to produce a Windows installer
+because the CI job couldn't reliably find `makensis.exe` after installing
+NSIS via Chocolatey; this release switches to a dedicated GitHub Action
+for that step instead.
 
 ### What's in this build
 - Character creation (name, gender, blood status) and a Sorting Hat scene
