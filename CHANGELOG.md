@@ -3,6 +3,16 @@
 All notable changes to Legacy of Wizards are documented here.
 The game is still under development.
 
+## [0.1.5] - 2026-12-12
+
+No gameplay changes. `--onedir` reduced but didn't eliminate the Windows
+Defender false-positive deletion from v0.1.4.
+
+### Fixed
+- Release pipeline: add a CI-runner-only Windows Defender exclusion for
+  the build workspace before running PyInstaller, so the freshly built
+  app is no longer quarantined before NSIS can package it.
+
 ## [0.1.4] - 2026-12-12
 
 No gameplay changes. Found the real cause of the Windows build failures

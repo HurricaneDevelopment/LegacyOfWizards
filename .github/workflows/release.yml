@@ -51,6 +51,16 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
 
+      - name: Exclude build output from Windows Defender
+        shell: pwsh
+        run: |
+          # GitHub-hosted Windows runners' Defender heuristics flag and
+          # quarantine freshly built PyInstaller executables as false
+          # positives, deleting them before NSIS can package them. This
+          # exclusion is scoped to this job's own checkout directory on
+          # the CI runner only; it does not affect any other machine.
+          Add-MpPreference -ExclusionPath "${{ github.workspace }}"
+
       - name: Build executable with PyInstaller
         run: >
           pyinstaller --onedir --windowed --name LegacyOfWizards
