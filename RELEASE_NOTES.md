@@ -1,11 +1,10 @@
-## Legacy of Wizards 0.1.6 — release pipeline fix
+## Legacy of Wizards 0.1.7 — release pipeline fix
 
 **The game is still under development.** No gameplay changes in this
-build. The real cause of every previous Windows build failure (v0.1.0
-through v0.1.5) was a wrong relative path in the NSIS script: NSIS
-resolves `File` paths against the `.nsi` script's own folder, not the
-compiler's working directory, so it was looking for the PyInstaller
-output in the wrong place. Windows Defender was never the problem.
+build. v0.1.6 fixed the NSIS `File` path but the installer's `OutFile`
+had the exact same bug, so v0.1.6 built an installer that never made it
+into its release. This release fixes `OutFile` too — this is expected to
+be the first build with a working Windows installer attached.
 
 ### What's in this build
 - Character creation (name, gender, blood status) and a Sorting Hat scene

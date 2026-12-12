@@ -3,6 +3,19 @@
 All notable changes to Legacy of Wizards are documented here.
 The game is still under development.
 
+## [0.1.7] - 2026-12-12
+
+No gameplay changes. v0.1.6 fixed the `File` path but missed that
+`OutFile` has the exact same relative-path behavior: the installer exe
+was being written to `packaging\windows\LegacyOfWizardsSetup-*.exe`
+instead of the repo root, so the upload-artifact step found nothing and
+v0.1.6's GitHub Release has no Windows installer attached.
+
+### Fixed
+- `packaging/windows/installer.nsi`: `OutFile` now also resolves via
+  `..\..\` back to the repo root, matching where the release workflow's
+  upload/publish steps look for it.
+
 ## [0.1.6] - 2026-12-12
 
 No gameplay changes. Found the real root cause via the CI job logs (debug

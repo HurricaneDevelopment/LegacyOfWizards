@@ -12,7 +12,9 @@
 !endif
 
 Name "${APPNAME}"
-OutFile "LegacyOfWizardsSetup-${VERSION}.exe"
+; Relative paths (here and in the File directive below) resolve against
+; this script's own directory, so ..\.. gets back to the repo root.
+OutFile "..\..\LegacyOfWizardsSetup-${VERSION}.exe"
 InstallDir "$PROGRAMFILES64\${APPNAME}"
 RequestExecutionLevel admin
 
