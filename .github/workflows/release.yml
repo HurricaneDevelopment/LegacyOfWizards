@@ -69,10 +69,17 @@ jobs:
 
       - name: List PyInstaller output (debug)
         shell: pwsh
-        run: Get-ChildItem -Recurse dist | Select-Object FullName
+        run: |
+          Get-ChildItem dist\LegacyOfWizards | Select-Object Name
+          Write-Host "---"
+          Get-MpPreference | Select-Object -ExpandProperty ExclusionPath
 
       - name: Install NSIS
         run: choco install nsis -y --no-progress
+
+      - name: List dist again right before NSIS (debug)
+        shell: pwsh
+        run: Get-ChildItem dist\LegacyOfWizards -ErrorAction SilentlyContinue | Select-Object Name
 
       - name: Build installer
         shell: pwsh
